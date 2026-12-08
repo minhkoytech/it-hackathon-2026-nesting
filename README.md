@@ -8,6 +8,61 @@ và công cụ chuyển đáp án sang định dạng trang demo của cuộc th
 > Mã được viết với sự hỗ trợ của Claude (Anthropic) – nhớ khai báo công cụ AI.
 > sparrow (MIT) và jagua-rs (MPL-2.0) là mã nguồn mở của bên thứ ba – phải khai báo nếu dùng.
 
+## Tóm tắt kết quả
+
+Đo trên 20 bộ train (`set_000000` … `set_000950`, cách nhau 50), tấm vải 6000 × 1500 mm, khe ≥ 1 mm, tối đa 2 phút
+mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
+
+### Hiện tại
+
+- **v8** (sparrow + xếp theo khối): **393 bộ** (chạy lại được 394), dùng trung bình ~82% vải, ≤ 108 giây/bộ, 20/20 đáp
+  án hợp lệ.
+- So với solver nền (xếp tham lam, 342 bộ, 71,5%): **+51–52 bộ**.
+
+### Các bước tăng chính
+
+| Phiên bản | Tổng n | Vải dùng TB |
+|---|---|---|
+| Solver nền (4 góc xoay) | 342 | 71,5% |
+| sparrow v1: thử nhiều số bộ song song | 363 | 75,8% |
+| sparrow v5: mức sàn, dừng sớm, lượt "nối" | 370 | 77,3% |
+| sparrow v6: **xếp theo khối** rồi ghép dọc tấm vải | 390 | 81,4% |
+| **v8**: nhắm thẳng n+1 bộ, trượt các khối sát nhau | **393** | **81,9%** |
+
+Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ).
+
+### Đã thử nhưng không giữ
+
+- Sau v8 đã thử nhiều hướng: gộp khối, đổi lịch các pha, khởi động lại, cài đặt sparrow, lấp lỗ, khối tuần hoàn, giới hạn
+  góc xoay, sparrow bản SIMD, ghép xen khối cùng cỡ, trượt từng mảnh. Tất cả nằm trong mức may rủi ±1 bộ.
+- Chạy lại v8 không đổi gì đã lệch 393 ↔ 394, nên hơn kém 1 bộ chưa phải là cải tiến.
+
+### Theo NOTE của nhóm và AI
+
+- Model 1 (Bottom-Left) **316** bộ, Model 2 (BLF + Best-Fit + multi-start + SA) **381**, Model 3 (Model 2 + XGBoost)
+  **382**: đều kém v8.
+- Học máy (XGBoost) chỉ thêm 1 bộ, trong mức may rủi. Chưa thử deep learning. Thể lệ cho phép nếu thư viện/mô hình công
+  khai, có khai báo và không dùng mạng lúc chấm, nhưng phép đo trần dưới đây cho thấy khó tăng nhiều về số bộ.
+
+### Giới hạn
+
+- **Trần diện tích** (phủ kín 100%, không thể đạt): 476 bộ.
+- **90% vải** cần ~429 bộ (+35): khối phải dày ~92% trong khi hiện ~84,6%, nên không thực tế.
+- **Cho v8 chạy lâu gấp 10 lần** (1100 giây, 5 bộ sát ngưỡng): khối chỉ dày thêm ~1,2%. Trần của cách làm hiện tại là
+  ~**399 bộ (~83,7%)**; trong 2 phút thực tế được ~394–397 bộ.
+
+### Vải đang mất ở đâu
+
+v8 chạy lại (394 bộ), tính trên tổng diện tích 20 tấm vải:
+
+| Phần | % vải |
+|---|---|
+| Mảnh rập | 82,7% |
+| Khoảng trống giữa các mảnh cong trong khối | 14,1% |
+| Làm tròn xuống số bộ nguyên | 1,9% |
+| Khe 1 mm quanh mỗi mảnh | 1,4% |
+| Mối nối giữa các khối | ~0% (trượt khối sát nhau lấy lại gần hết) |
+
 ## Cài đặt
 
 ```
