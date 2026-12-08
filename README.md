@@ -204,6 +204,24 @@ nên không bị nhiễu seed):
 
 Dải n+1 bộ vẫn dư 12–42 mm (`set_000700` 12 mm, `set_000350` 33 mm, `set_000000` 36 mm, `set_000450` 42 mm).
 
+**Trần khi cho v8 chạy lâu gấp 10 lần** (chỉ để đo, vượt giới hạn 2 phút): `python scripts/bench_sparrow.py --time 1100
+--tag sparrow_v8x10 --only set_000000 set_000100 set_000200 set_000250 set_000300`, 5 bộ sát ngưỡng. "mm/bộ" là chiều dài
+của khối ngắn nhất (tính theo mỗi bộ), so với trung bình 2 lần chạy 110 s (v8 chạy lại và v8 SIMD):
+
+| Bộ | mm/bộ, 110 s (2 lần) | mm/bộ, 1100 s | Dày hơn | n, 110 s | n, 1100 s ("bộ lẻ") |
+|---|---|---|---|---|---|
+| `set_000000` | 194,9 / 193,6 | 192,0 | +1,2% | 30 / 31 | **31** (31,38) |
+| `set_000100` | 339,6 / 343,1 | 336,0 | +1,6% | 17 / 17 | 17 (17,90) |
+| `set_000200` | 292,2 / 290,7 | 288,0 | +1,2% | 20 / 20 | 20 (20,89) |
+| `set_000250` | 164,3 / 165,5 | 162,9 | +1,2% | 36 / 36 | **37** (37,06) |
+| `set_000300` | 318,7 / 323,7 | 318,3 | +0,9% | 18 / 18 | 18 (18,89) |
+| Tổng | | | **+1,2%** | 121 / 122 | 123 |
+
+Gấp 10 lần thời gian chỉ làm khối dày thêm ~1,2%, và phần lớn đến từ pha 1 (một lượt sparrow ~490 s thay vì ~45 s): ở
+mốc 550 s đã có ~4/5 phần tăng, 550 s sau chỉ thêm ~0,2%. Tính ra mỗi lần gấp đôi thời gian được ~0,35%, nên bản SIMD (nhanh
+1,6–2 lần) chỉ lợi ~0,3%, chìm trong may rủi ±1 bộ. Nếu cả 20 bộ đều dày thêm 1,2% thì tổng là **399 bộ (~83,7%)**: đây
+là trần của cách làm hiện tại kể cả khi máy nhanh gấp 10 lần; muốn hơn phải có cách xếp mới, không phải chỉ chạy lâu hơn.
+
 Pha 2 chỉ thêm được 1 bộ ở ~2/20 bộ đề; phần lớn kết quả đến từ pha 1. Nhiều bộ đề nằm sát ngưỡng (vd. `set_000600`
 31,93, `set_000350` 9,95, `set_000700` 28,95 "bộ lẻ"), nên chạy lại có thể lệch ±1 bộ chỉ vì seed. Log của solver giờ in
 "số bộ lẻ của các khối" (n + phần bộ tiếp theo đã vừa chỗ trống) để so cài đặt mượt hơn so với n.
