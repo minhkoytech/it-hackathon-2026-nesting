@@ -193,7 +193,9 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 
 ## Kết quả
 
-Solver nền (20 bộ train, 30 giây/bộ):
+### Solver nền
+
+20 bộ train, 30 giây/bộ:
 
 | Phiên bản | Tỉ lệ dùng vải TB | Tổng n | Hợp lệ |
 |---|---|---|---|
@@ -201,7 +203,9 @@ Solver nền (20 bộ train, 30 giây/bộ):
 | Baseline, 8 góc | 71,0% | 339 | 20/20 |
 | Baseline, 16 góc | 66,1% | 306 | 20/20 |
 
-Solver mạnh (20 bộ train như trên, máy 16 nhân / 22 luồng):
+### Solver mạnh: từ v1 tới v8
+
+20 bộ train như trên, máy 16 nhân / 22 luồng:
 
 | Phiên bản | Thời gian/bộ | Tỉ lệ dùng vải TB | Tổng n | Hợp lệ |
 |---|---|---|---|---|
@@ -217,6 +221,8 @@ v6 không kém v5 ở bộ nào, hơn ở 17/20 bộ (`set_000250` +3, `set_0006
 
 v7 cho kết quả trùng v6 ở cả 20 bộ (lợi ~1% về mm/bộ khi tinh chỉnh chưa đủ để thêm trọn 1 bộ); giữ v7 vì đa dạng hơn.
 
+#### v8
+
 v8 hơn v7 ở 3 bộ (`set_000400` 31 → 32, `set_000600` 31 → 32, `set_000950` 23 → 24), không kém ở bộ nào. Hai thay đổi:
 
 - **Trượt khối sát nhau.** Trước đây các khối đứng cạnh nhau như hộp chữ nhật, cách nhau 1,02 mm từ "tường" tới "tường".
@@ -231,6 +237,68 @@ v8 hơn v7 ở 3 bộ (`set_000400` 31 → 32, `set_000600` 31 → 32, `set_0009
 Lịch pha 2 (`scripts/tune_phaseb.py`, 3 bộ, 50 giây, 5 luồng, khởi đầu từ cùng một khối): 1 lượt 50 s nén được 1,80%,
 3 lượt 16 s 1,88%, 5 lượt 10 s 1,37%. Cùng một cỡ khối, chỉ đổi seed mà độ dài đã chênh ~3%, nên v8 chia lượt ~20 s để
 mỗi lượt sau bắt đầu từ khối tốt nhất.
+
+#### Vì sao xếp theo khối tốt hơn
+
+Mọi bộ giống hệt nhau, nên thay vì bắt sparrow xếp một lúc 300–400 mảnh, ta xếp
+khối m bộ (~60 mảnh) thật chặt rồi lặp lại dọc tấm vải. Với cùng thời gian, sparrow hội tụ tốt hơn hẳn trên bài nhỏ
+(vd. `set_000000`: khối 3 bộ đạt mật độ 85,7% sau 40 giây, cả tấm chỉ ~81% sau 100 giây); đường ranh thẳng giữa các
+khối gần như không tốn gì. Các khối cỡ khác nhau được ghép bằng bài toán cái túi không giới hạn (quy hoạch động theo số bộ, tính đúng tới mm lẻ).
+
+#### Từng bộ đề
+
+Số bộ của từng bộ đề qua các phiên bản:
+
+| Bộ đề | Trần diện tích | Solver nền | v1 | v5 | v6 | v8 | % dùng vải (v8) |
+|---|---|---|---|---|---|---|---|
+| `set_000000` | 35,9 | 27 | 29 | 29 | **30** | **30** | 83,6% |
+| `set_000050` | 23,6 | 17 | 18 | 18 | **19** | **19** | 80,7% |
+| `set_000100` | 21,0 | 15 | 16 | 16 | **17** | **17** | 80,8% |
+| `set_000150` | 10,8 | 7 | 8 | 8 | **9** | **9** | 83,3% |
+| `set_000200` | 25,0 | 17 | 17 | 19 | **20** | **20** | 80,0% |
+| `set_000250` | 42,0 | 30 | 33 | 33 | **36** | **36** | 85,7% |
+| `set_000300` | 21,9 | 16 | 17 | 17 | **18** | **18** | 82,2% |
+| `set_000350` | 12,1 | 9 | 9 | 9 | **9** | **9** | 74,6% |
+| `set_000400` | 36,9 | 28 | 29 | 30 | 31 | **32** | 86,7% |
+| `set_000450` | 36,4 | 26 | 25 | 28 | **29** | **29** | 79,8% |
+| `set_000500` | 12,9 | 9 | 10 | 10 | **10** | **10** | 77,8% |
+| `set_000550` | 12,5 | 9 | 9 | 9 | **10** | **10** | 80,1% |
+| `set_000600` | 37,1 | 25 | 29 | 29 | 31 | **32** | 86,2% |
+| `set_000650` | 18,9 | 13 | 15 | 15 | **16** | **16** | 84,8% |
+| `set_000700` | 35,0 | 26 | 27 | 27 | **28** | **28** | 80,0% |
+| `set_000750` | 11,0 | 8 | 8 | 9 | **9** | **9** | 81,7% |
+| `set_000800` | 17,6 | 12 | 13 | 13 | **14** | **14** | 79,6% |
+| `set_000850` | 16,8 | 12 | 13 | 13 | **14** | **14** | 83,3% |
+| `set_000900` | 20,5 | 15 | 16 | 16 | **17** | **17** | 83,0% |
+| `set_000950` | 28,8 | 21 | 22 | 22 | 23 | **24** | 83,5% |
+
+#### Tinh chỉnh trước v8 (v5–v7)
+
+Thử nghiệm tinh chỉnh (`scripts/tune_sparrow.py`, 6 bộ, 50 giây cho n+1 bộ, đo độ dài dải so với tấm vải):
+
+| Cách dùng 20 luồng | Dải TB | Ghi chú |
+|---|---|---|
+| 5 lượt × 4 luồng, xếp từ đầu | 102,5% | tốt nhất ở bộ ít bộ (n+1 = 9, 16) |
+| 2 × 10, xếp từ đầu | 103,0% | |
+| 5 × 4, nối từ n bộ + 1 bộ | 102,9% | |
+| 2 × 10, nối từ n bộ + 1 bộ | 102,5% | tốt nhất ở bộ nhiều bộ (n+1 = 14, 23, 30, 31) |
+| 10 × 2, nối | 103,8% | chia quá vụn |
+
+→ v5 chạy cả hai kiểu song song (3 lượt "tiếp" + 2 lượt "nối") và chỉ thử số bộ ≤ 84% trần diện tích
+(v4 chưa bao giờ vượt 81,3%), các lượt thừa làm seed phụ.
+
+Ghi chú: ở hầu hết các bộ, dải cho n+1 bộ chỉ còn dài hơn tấm vải 1–3% sau 2 phút; muốn lên thêm bộ nữa cần thuật toán
+nén tốt hơn chứ không chỉ thêm thời gian (vd. `set_000000`: 30 bộ cần dải 6000 mm, tốt nhất đạt 6066 mm).
+
+Tinh chỉnh khối (`scripts/tune_blocks.py`, 6 bộ, 45 giây, đo "số bộ lẻ" = 6000 mm ÷ mm/bộ tốt nhất):
+
+| Cấu hình | Tổng n (6 bộ) | Số bộ lẻ so với cấu hình tốt nhất từng bộ |
+|---|---|---|
+| 5 lượt × 4 luồng, khối ~30 mảnh | **91** | **99,8%** |
+| 5 × 4, khối ~60 mảnh (v6) | 90 | 98,9% |
+| 5 × 4, khối ~120 mảnh | 88 | 98,9% (nhưng tốt nhất ở `set_000950`) |
+| 10 × 2, 5 cỡ khối × 2 seed | 89 | 98,8% |
+| 10 × 2, 10 cỡ khối | 89 | 98,1% |
 
 **Đã thử sau v8 nhưng không giữ** (đều nằm trong mức may rủi, nên solver vẫn là v8):
 
@@ -376,57 +444,3 @@ không dùng sparrow), rồi so 3 model trên 20 bộ đo, cùng 110 giây/bộ;
   rõ hơn là phép đo trên bộ train chưa thấy ở trên (+0,9% độ dài dải).
 - Model 3 vẫn kém v8 11 bộ: xếp tham lam theo luật, dù có học, không nén chặt bằng sparrow (tối ưu liên tục,
   xoay tự do). Solver chính vẫn là v8.
-
-Tinh chỉnh khối (`scripts/tune_blocks.py`, 6 bộ, 45 giây, đo "số bộ lẻ" = 6000 mm ÷ mm/bộ tốt nhất):
-
-| Cấu hình | Tổng n (6 bộ) | Số bộ lẻ so với cấu hình tốt nhất từng bộ |
-|---|---|---|
-| 5 lượt × 4 luồng, khối ~30 mảnh | **91** | **99,8%** |
-| 5 × 4, khối ~60 mảnh (v6) | 90 | 98,9% |
-| 5 × 4, khối ~120 mảnh | 88 | 98,9% (nhưng tốt nhất ở `set_000950`) |
-| 10 × 2, 5 cỡ khối × 2 seed | 89 | 98,8% |
-| 10 × 2, 10 cỡ khối | 89 | 98,1% |
-
-**Vì sao xếp theo khối tốt hơn:** mọi bộ giống hệt nhau, nên thay vì bắt sparrow xếp một lúc 300–400 mảnh, ta xếp
-khối m bộ (~60 mảnh) thật chặt rồi lặp lại dọc tấm vải. Với cùng thời gian, sparrow hội tụ tốt hơn hẳn trên bài nhỏ
-(vd. `set_000000`: khối 3 bộ đạt mật độ 85,7% sau 40 giây, cả tấm chỉ ~81% sau 100 giây); đường ranh thẳng giữa các
-khối gần như không tốn gì. Các khối cỡ khác nhau được ghép bằng bài toán cái túi không giới hạn (quy hoạch động theo số bộ, tính đúng tới mm lẻ).
-
-| Bộ đề | Trần diện tích | Solver nền | v1 | v5 | v6 | v8 | % dùng vải (v8) |
-|---|---|---|---|---|---|---|---|
-| `set_000000` | 35,9 | 27 | 29 | 29 | **30** | **30** | 83,6% |
-| `set_000050` | 23,6 | 17 | 18 | 18 | **19** | **19** | 80,7% |
-| `set_000100` | 21,0 | 15 | 16 | 16 | **17** | **17** | 80,8% |
-| `set_000150` | 10,8 | 7 | 8 | 8 | **9** | **9** | 83,3% |
-| `set_000200` | 25,0 | 17 | 17 | 19 | **20** | **20** | 80,0% |
-| `set_000250` | 42,0 | 30 | 33 | 33 | **36** | **36** | 85,7% |
-| `set_000300` | 21,9 | 16 | 17 | 17 | **18** | **18** | 82,2% |
-| `set_000350` | 12,1 | 9 | 9 | 9 | **9** | **9** | 74,6% |
-| `set_000400` | 36,9 | 28 | 29 | 30 | 31 | **32** | 86,7% |
-| `set_000450` | 36,4 | 26 | 25 | 28 | **29** | **29** | 79,8% |
-| `set_000500` | 12,9 | 9 | 10 | 10 | **10** | **10** | 77,8% |
-| `set_000550` | 12,5 | 9 | 9 | 9 | **10** | **10** | 80,1% |
-| `set_000600` | 37,1 | 25 | 29 | 29 | 31 | **32** | 86,2% |
-| `set_000650` | 18,9 | 13 | 15 | 15 | **16** | **16** | 84,8% |
-| `set_000700` | 35,0 | 26 | 27 | 27 | **28** | **28** | 80,0% |
-| `set_000750` | 11,0 | 8 | 8 | 9 | **9** | **9** | 81,7% |
-| `set_000800` | 17,6 | 12 | 13 | 13 | **14** | **14** | 79,6% |
-| `set_000850` | 16,8 | 12 | 13 | 13 | **14** | **14** | 83,3% |
-| `set_000900` | 20,5 | 15 | 16 | 16 | **17** | **17** | 83,0% |
-| `set_000950` | 28,8 | 21 | 22 | 22 | 23 | **24** | 83,5% |
-
-Thử nghiệm tinh chỉnh (`scripts/tune_sparrow.py`, 6 bộ, 50 giây cho n+1 bộ, đo độ dài dải so với tấm vải):
-
-| Cách dùng 20 luồng | Dải TB | Ghi chú |
-|---|---|---|
-| 5 lượt × 4 luồng, xếp từ đầu | 102,5% | tốt nhất ở bộ ít bộ (n+1 = 9, 16) |
-| 2 × 10, xếp từ đầu | 103,0% | |
-| 5 × 4, nối từ n bộ + 1 bộ | 102,9% | |
-| 2 × 10, nối từ n bộ + 1 bộ | 102,5% | tốt nhất ở bộ nhiều bộ (n+1 = 14, 23, 30, 31) |
-| 10 × 2, nối | 103,8% | chia quá vụn |
-
-→ v5 chạy cả hai kiểu song song (3 lượt "tiếp" + 2 lượt "nối") và chỉ thử số bộ ≤ 84% trần diện tích
-(v4 chưa bao giờ vượt 81,3%), các lượt thừa làm seed phụ.
-
-Ghi chú: ở hầu hết các bộ, dải cho n+1 bộ chỉ còn dài hơn tấm vải 1–3% sau 2 phút; muốn lên thêm bộ nữa cần thuật toán
-nén tốt hơn chứ không chỉ thêm thời gian (vd. `set_000000`: 30 bộ cần dải 6000 mm, tốt nhất đạt 6066 mm).
