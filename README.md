@@ -300,7 +300,9 @@ Tinh chỉnh khối (`scripts/tune_blocks.py`, 6 bộ, 45 giây, đo "số bộ 
 | 10 × 2, 5 cỡ khối × 2 seed | 89 | 98,8% |
 | 10 × 2, 10 cỡ khối | 89 | 98,1% |
 
-**Đã thử sau v8 nhưng không giữ** (đều nằm trong mức may rủi, nên solver vẫn là v8):
+### Đã thử sau v8 nhưng không giữ
+
+Các thử nghiệm dưới đây đều nằm trong mức may rủi, nên solver vẫn là v8:
 
 | Thử nghiệm | Tổng n (20 bộ) | Ghi chú |
 |---|---|---|
@@ -309,23 +311,6 @@ Tinh chỉnh khối (`scripts/tune_blocks.py`, 6 bộ, 45 giây, đo "số bộ 
 | Pha 1 dài hơn: 70% thời gian thay vì 45% | 392 | `set_000600` −1 (đạt 31,93 "bộ lẻ") |
 | v8 chạy lại, không đổi gì | 394 | `set_000450` 30, `set_000700` 29 nhưng `set_000600` 31: cùng một solver lệch ±1 bộ chỉ vì seed; 403,26 "bộ lẻ" |
 | v8 với sparrow bản SIMD | 393 | 402,59 "bộ lẻ", tốt hơn ở 9/20 bộ đề; xem dưới |
-
-**sparrow bản SIMD** (`--features simd`, `-C target-cpu=x86-64-v3`): nhanh hơn ~30–45% (số phép thử va chạm mỗi giây khi chạy
-1 tiến trình; khi chạy đủ 5 tiến trình × 4 luồng thì nhanh gấp 1,6–2 lần). Thử riêng từng khối (`scripts/tune_sparrow_cfg.py
---configs base simd`, 6 trường hợp, 40 giây, 5 seed × 2 lượt), độ dư so với khối ngắn nhất từng thấy: bản thường 1,12% (tốt
-nhất) / 2,31% (trung vị), bản SIMD **0,27% / 1,53%**. Nhưng chạy cả solver trên 20 bộ thì không hơn: 393 bộ, 402,59 "bộ lẻ" so
-với 394 bộ, 403,26 "bộ lẻ" của bản thường chạy lại cùng lúc. Có lẽ vì pha 1 chỉ có 1 seed mỗi cỡ khối nên may rủi vẫn lấn át,
-còn pha 2 thì bắt đầu từ khối tốt nhất. Không đáng đổi cách build (cần cờ nightly), nên giữ bản thường.
-
-Ghép xen nhiều khối cùng cỡ và trượt từng mảnh (`scripts/try_compact.py`, 4 bộ sát ngưỡng, 110 giây, đo trên cùng các khối
-nên không bị nhiễu seed):
-
-- cho ghép xen các khối cùng cỡ của seed khác (dài hơn khối ngắn nhất ≤ 2%), có khi mép khớp nhau hơn: dải n+1 bộ chỉ ngắn
-  thêm 0–0,3 mm;
-- sau khi ghép, trượt từng mảnh sang trái hết mức: thêm 1,3–2,6 mm (chủ yếu do khe 1,01 thay cho 1,02 mm). Mảnh cuối dải bị
-  chặn bởi một chuỗi mảnh khít liền từ mép trái tấm vải, nên trượt riêng từng mảnh không rút được chiều dài.
-
-Dải n+1 bộ vẫn dư 12–42 mm (`set_000700` 12 mm, `set_000350` 33 mm, `set_000000` 36 mm, `set_000450` 42 mm).
 
 **Trần khi cho v8 chạy lâu gấp 10 lần** (chỉ để đo, vượt giới hạn 2 phút): `python scripts/bench_sparrow.py --time 1100
 --tag sparrow_v8x10 --only set_000000 set_000100 set_000200 set_000250 set_000300`, 5 bộ sát ngưỡng. "mm/bộ" là chiều dài
@@ -345,13 +330,19 @@ mốc 550 s đã có ~4/5 phần tăng, 550 s sau chỉ thêm ~0,2%. Tính ra m�
 1,6–2 lần) chỉ lợi ~0,3%, chìm trong may rủi ±1 bộ. Nếu cả 20 bộ đều dày thêm 1,2% thì tổng là **399 bộ (~83,7%)**: đây
 là trần của cách làm hiện tại kể cả khi máy nhanh gấp 10 lần; muốn hơn phải có cách xếp mới, không phải chỉ chạy lâu hơn.
 
+#### May rủi giữa các lần chạy
+
 Pha 2 chỉ thêm được 1 bộ ở ~2/20 bộ đề; phần lớn kết quả đến từ pha 1. Nhiều bộ đề nằm sát ngưỡng (vd. `set_000600`
 31,93, `set_000350` 9,95, `set_000700` 28,95 "bộ lẻ"), nên chạy lại có thể lệch ±1 bộ chỉ vì seed. Log của solver giờ in
 "số bộ lẻ của các khối" (n + phần bộ tiếp theo đã vừa chỗ trống) để so cài đặt mượt hơn so với n.
 
+#### Khởi động lại ở pha 1
+
 Khởi động lại ở pha 1 (`scripts/tune_restart.py`, 4 trường hợp, 40 giây, 5 luồng cùng một cỡ khối; độ dư so với khối
 ngắn nhất từng thấy, thấp hơn là tốt hơn): 1 lượt 40 s **0,89%**, 2 lượt 20 s 1,95%, 3 lượt 13 s 2,12%, 1 lượt 20 s rồi
 khởi đầu ấm 20 s 1,13%. Lượt dài thắng rõ, nên pha 1 giữ một lượt dài cho mỗi cỡ khối.
+
+#### Cài đặt của sparrow
 
 Cài đặt của sparrow (`scripts/tune_sparrow_cfg.py`, 40 giây, 5 seed, độ dư của khối tốt nhất / trung vị):
 
@@ -369,25 +360,35 @@ Chia thời gian khám phá/nén không đổi gì rõ (±0,1%, đổi chiều g
 tích) nên giữ: tắt nó thì sparrow chậm hẳn (36–51 đỉnh/mảnh) và khối dài hơn ~0,5%. Đo trên đáp án v8, khoảng cách tới mảnh
 gần nhất có trung vị 1,07–1,18 mm (luật: ≥ 1 mm), nên phần vải mất vì mảnh phình chỉ cỡ 0,2%.
 
+#### Lấp lỗ và trượt mối nối theo hình chính xác
+
 Lấp lỗ: xếp xong vẫn còn ~15% vải trống, nên đã thử đặt thêm một bộ, mảnh lớn vào dải cuối tấm, mảnh nhỏ vào lỗ giữa
 các mảnh (lưới 0,5 mm, tìm chỗ bằng tích chập FFT, 72 góc xoay). Không thêm được bộ nào. Các lỗ chỉ chứa ~3% diện tích một
 bộ, toàn mảnh nhỏ. Ở các bộ đề sát ngưỡng, mảnh lớn nhất xoay kiểu gì cũng rộng hơn dải cuối: `set_000700` 190,8 mm so
 với 155 mm còn lại, `set_000000` 177,9 so với 154, còn `set_000600` chỉ dư 1,7 mm. Trượt mối nối theo hình chính xác (thay
 cho dải 0,25 mm) chỉ được thêm ~0,13 mm mỗi mối nối, nên cũng không giữ.
 
+#### Pha 2 chạy lại từ đầu
+
 Pha 2 chạy lại từ đầu (seed mới, tới hết giờ) thay vì chạy tiếp từ khối tốt nhất: thử riêng thì nén được nhiều hơn
 (`scripts/tune_phaseb.py`, 6 trường hợp, 55 giây, khởi đầu từ khối trung vị: chạy lại 1,46%, chạy tiếp 1,04%, nửa nọ nửa
 kia 1,19%), nhưng chạy cả 20 bộ chỉ được **392** (`set_000350` +1, `set_000400` và `set_000600` −1). Trong solver thật,
 khối của pha 1 là khối tốt nhất trong 5 cỡ (đã "may"), nên lượt mới khó thắng nó; nên giữ cách chạy tiếp.
 
+#### Chia luồng CPU
+
 Chia 20 luồng CPU cho sparrow (`scripts/tune_sparrow_cfg.py --slots --workers`, 6 trường hợp, 40 giây, độ dư của khối
 tốt nhất so với khối ngắn nhất từng thấy ở mọi cách chia): 5 lượt × 4 luồng **0,75%**, 3 × 7 0,79%, 4 × 5 1,06%, 7 × 3
 1,82%, 2 × 10 1,89%. Giữ 5 × 4.
 
+#### Thay đổi nhỏ được giữ
+
 Giữ lại một thay đổi nhỏ: solver nền (mức sàn, ~6 giây) giờ chạy trên luồng chính trong lúc sparrow xếp các khối, nên
 sparrow có thêm ~6 giây.
 
-Khối tuần hoàn (không giữ). Đo trên khối của sparrow, mép trái và mép phải mỗi khối hở trung bình ~10 mm so với thành
+#### Khối tuần hoàn
+
+Đo trên khối của sparrow, mép trái và mép phải mỗi khối hở trung bình ~10 mm so với thành
 thẳng; trượt các khối sát nhau chỉ lấy lại 2–4 mm, nên mỗi mối nối còn ~15–26 mm gần như trống (2,6–5% chiều dài khối).
 Đã sửa sparrow để xếp "tuần hoàn": mỗi mảnh phải tránh cả bản sao của mọi mảnh lệch đúng một chu kỳ, nên các khối lặp lại
 khớp vào nhau, không còn mép thẳng. Đáp án hợp lệ (khe ≥ 1,02 mm cả giữa các bản sao), nhưng sparrow tìm kém hơn hẳn:
@@ -395,10 +396,33 @@ sau 38 giây, chu kỳ dài hơn khối thường 0–8% (`set_000000`, `set_000
 vẫn dài hơn 0,9–2,5%. Bắt đầu từ khối thường rồi ép tuần hoàn thêm 20 giây: ngắn thêm ~0,2%, so với ~0,1% khi chạy tiếp
 như cũ, vẫn trong mức may rủi. Nên bỏ hướng này; sparrow giữ nguyên bản vá cũ.
 
+#### Giới hạn góc xoay
+
 Giới hạn góc xoay (`scripts/tune_sparrow_cfg.py --configs base d4 d8 aligned`, 6 trường hợp, 40 giây, 5 seed, 2 lượt;
 độ dư của khối tốt nhất / trung vị): xoay tự do **0,77% / 2,56%**, căn cạnh dài nhất theo mép vải (`aligned`: 2 cạnh dài
 nhất × 4 góc vuông) 1,32% / 2,61%, 8 góc 2,75% / 4,11%, 4 góc 2,99% / 4,06%. Giữ xoay tự do: sparrow cần các góc lệch
 nhỏ (các mảnh trong đề vốn lệch 0–2° so với trục) để mảnh khớp chặt.
+
+#### sparrow bản SIMD
+
+Build với `--features simd`, `-C target-cpu=x86-64-v3`: nhanh hơn ~30–45% (số phép thử va chạm mỗi giây khi chạy
+1 tiến trình; khi chạy đủ 5 tiến trình × 4 luồng thì nhanh gấp 1,6–2 lần). Thử riêng từng khối (`scripts/tune_sparrow_cfg.py
+--configs base simd`, 6 trường hợp, 40 giây, 5 seed × 2 lượt), độ dư so với khối ngắn nhất từng thấy: bản thường 1,12% (tốt
+nhất) / 2,31% (trung vị), bản SIMD **0,27% / 1,53%**. Nhưng chạy cả solver trên 20 bộ thì không hơn: 393 bộ, 402,59 "bộ lẻ" so
+với 394 bộ, 403,26 "bộ lẻ" của bản thường chạy lại cùng lúc. Có lẽ vì pha 1 chỉ có 1 seed mỗi cỡ khối nên may rủi vẫn lấn át,
+còn pha 2 thì bắt đầu từ khối tốt nhất. Không đáng đổi cách build (cần cờ nightly), nên giữ bản thường.
+
+#### Ghép xen khối cùng cỡ và trượt từng mảnh
+
+Ghép xen nhiều khối cùng cỡ và trượt từng mảnh (`scripts/try_compact.py`, 4 bộ sát ngưỡng, 110 giây, đo trên cùng các khối
+nên không bị nhiễu seed):
+
+- cho ghép xen các khối cùng cỡ của seed khác (dài hơn khối ngắn nhất ≤ 2%), có khi mép khớp nhau hơn: dải n+1 bộ chỉ ngắn
+  thêm 0–0,3 mm;
+- sau khi ghép, trượt từng mảnh sang trái hết mức: thêm 1,3–2,6 mm (chủ yếu do khe 1,01 thay cho 1,02 mm). Mảnh cuối dải bị
+  chặn bởi một chuỗi mảnh khít liền từ mép trái tấm vải, nên trượt riêng từng mảnh không rút được chiều dài.
+
+Dải n+1 bộ vẫn dư 12–42 mm (`set_000700` 12 mm, `set_000350` 33 mm, `set_000000` 36 mm, `set_000450` 42 mm).
 
 Các hướng trong tab NOTE của nhóm:
 
