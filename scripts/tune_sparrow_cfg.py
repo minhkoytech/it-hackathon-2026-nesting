@@ -6,7 +6,8 @@ slot); reports the best and the median block width as excess over the best width
 
 Configs: base (80% exploration), e40 / e60 / e90 (exploration share), nosimpl (--simpl-tolerance 0), noconc
 (--concavity-cutoff 0), raw (both off); rotations instead of free rotation: d4 (quarter turns), d8 (every 45
-degrees), aligned / aligned1 (the 2 / 1 longest edges laid along the fabric, in quarter turns).
+degrees), aligned / aligned1 (the 2 / 1 longest edges laid along the fabric, in quarter turns); simd (the
+binary built with --features simd and -C target-cpu=x86-64-v3 into target-v3, see README).
 Usage: python scripts/tune_sparrow_cfg.py --cases set_000000:3 set_000450:4 --time 40
 """
 import argparse
@@ -35,13 +36,16 @@ CONFIGS = {
     "nosimpl": (None, ("--simpl-tolerance", "0")),
     "noconc": (None, ("--concavity-cutoff", "0")),
     "raw": (None, ("--simpl-tolerance", "0", "--concavity-cutoff", "0")),
+    "simd": (None, ()),
 }
+EXES = {"simd": os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", "sparrow.exe")}
 
 
 def widths(inst, m, cfg, seconds, slots, workers, seed):
     explore, extra = CONFIGS.get(cfg, (None, ()))
     ext = sb.to_ext(inst, m, sb.separation(), name=f"b{m}", rotation=ROTATIONS.get(cfg, "continuous"))
-    jobs = [sb.SparrowJob(ext, seconds, workers, seed + i, explore=explore, extra=extra) for i in range(slots)]
+    exe = EXES.get(cfg, sb.SPARROW_EXE)
+    jobs = [sb.SparrowJob(ext, seconds, workers, seed + i, exe=exe, explore=explore, extra=extra) for i in range(slots)]
     while not all(j.done() for j in jobs):
         time.sleep(0.2)
     return sorted(s["strip_width"] for s in (j.result() for j in jobs) if s)

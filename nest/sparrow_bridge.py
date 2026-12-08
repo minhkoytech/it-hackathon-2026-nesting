@@ -67,8 +67,9 @@ class SparrowJob:
     target: stop as soon as a feasible strip of at most this width is found (needs our patched sparrow).
     """
 
-    def __init__(self, ext, seconds, workers=None, seed=0, warm=None, target=None, exe=SPARROW_EXE,
+    def __init__(self, ext, seconds, workers=None, seed=0, warm=None, target=None, exe=None,
                  explore=None, extra=()):
+        exe = exe or SPARROW_EXE          # read at call time, so scripts can switch binaries
         self.name = ext["name"]
         self.started = time.time()
         self.work = tempfile.mkdtemp(prefix="sparrow_")
@@ -113,7 +114,7 @@ class SparrowJob:
         shutil.rmtree(self.work, ignore_errors=True)
 
 
-def run_sparrow(ext, seconds, workers=None, seed=0, exe=SPARROW_EXE, warm=None, target=None):
+def run_sparrow(ext, seconds, workers=None, seed=0, exe=None, warm=None, target=None):
     """Runs sparrow to completion; returns its solution dict (strip_width, layout...) or None."""
     job = SparrowJob(ext, seconds, workers, seed, warm, target, exe)
     try:

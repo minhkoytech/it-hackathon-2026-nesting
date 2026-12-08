@@ -1,7 +1,7 @@
 """Benchmark the sparrow-based solver on the same training sample as scripts/bench.py.
 
 Usage: python scripts/bench_sparrow.py [--count 20] [--time 110] [--parallel-sets 1] [--tag sparrow]
-                                      [--only set_000000 ...] [--set PHASE_B_CHUNK=30 ...]
+                                      [--only set_000000 ...] [--set PHASE_B_CHUNK=30 ...] [--exe path]
 """
 import argparse
 import csv
@@ -15,6 +15,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
 from nest import solve_sparrow             # noqa: E402
+from nest import sparrow_bridge            # noqa: E402
 from nest.checker import check             # noqa: E402
 from nest.geometry import load_instance    # noqa: E402
 from nest.render import render_svg         # noqa: E402
@@ -30,7 +31,10 @@ def main():
     ap.add_argument("--only", nargs="*", help="solve only these set names (e.g. set_000000)")
     ap.add_argument("--set", nargs="*", default=[], metavar="NAME=VALUE",
                     help="override solve_sparrow constants, e.g. PHASE_B_CHUNK=30")
+    ap.add_argument("--exe", help="another sparrow binary, e.g. engines/sparrow/target-v3/release/sparrow.exe")
     a = ap.parse_args()
+    if a.exe:
+        sparrow_bridge.SPARROW_EXE = os.path.abspath(a.exe)
     for kv in a.set:
         name, value = kv.split("=")
         old = getattr(solve_sparrow, name)
