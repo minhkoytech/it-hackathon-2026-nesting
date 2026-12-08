@@ -35,6 +35,16 @@ cargo build --release --features only_final_svg
 đã vừa tấm vải** (≤ 6000 mm) thay vì nén tiếp vô ích; nhờ vậy CPU được chuyển sang thử thêm bộ. Patch cũng thêm 2 tùy chọn chỉ
 dùng để đo: `--simpl-tolerance` (đơn giản hoá hình mảnh) và `--concavity-cutoff` (lấp khe hẹp); solver không dùng chúng.
 
+Bản sparrow dùng SIMD (chỉ để đo, solver không cần): `RUSTC_BOOTSTRAP=1` cho phép rustc stable dùng tính năng `portable_simd`
+của nightly, `x86-64-v3` là CPU có AVX2.
+
+```
+set RUSTC_BOOTSTRAP=1
+set RUSTFLAGS=-C target-cpu=x86-64-v3
+set CARGO_TARGET_DIR=target-v3
+cargo build --release --features only_final_svg,simd
+```
+
 ## Chạy
 
 ```
@@ -174,6 +184,25 @@ mỗi lượt sau bắt đầu từ khối tốt nhất.
 | v8 | **393** | |
 | Pha 2 gộp 2 khối đã trượt thành 1 khối rồi cho sparrow chạy tiếp | 392 | `set_000450` +1, `set_000400` và `set_000950` −1 (thiếu 17 mm; pha 1 kém may) |
 | Pha 1 dài hơn: 70% thời gian thay vì 45% | 392 | `set_000600` −1 (đạt 31,93 "bộ lẻ") |
+| v8 chạy lại, không đổi gì | 394 | `set_000450` 30, `set_000700` 29 nhưng `set_000600` 31: cùng một solver lệch ±1 bộ chỉ vì seed; 403,26 "bộ lẻ" |
+| v8 với sparrow bản SIMD | 393 | 402,59 "bộ lẻ", tốt hơn ở 9/20 bộ đề; xem dưới |
+
+**sparrow bản SIMD** (`--features simd`, `-C target-cpu=x86-64-v3`): nhanh hơn ~30–45% (số phép thử va chạm mỗi giây khi chạy
+1 tiến trình; khi chạy đủ 5 tiến trình × 4 luồng thì nhanh gấp 1,6–2 lần). Thử riêng từng khối (`scripts/tune_sparrow_cfg.py
+--configs base simd`, 6 trường hợp, 40 giây, 5 seed × 2 lượt), độ dư so với khối ngắn nhất từng thấy: bản thường 1,12% (tốt
+nhất) / 2,31% (trung vị), bản SIMD **0,27% / 1,53%**. Nhưng chạy cả solver trên 20 bộ thì không hơn: 393 bộ, 402,59 "bộ lẻ" so
+với 394 bộ, 403,26 "bộ lẻ" của bản thường chạy lại cùng lúc. Có lẽ vì pha 1 chỉ có 1 seed mỗi cỡ khối nên may rủi vẫn lấn át,
+còn pha 2 thì bắt đầu từ khối tốt nhất. Không đáng đổi cách build (cần cờ nightly), nên giữ bản thường.
+
+Ghép xen nhiều khối cùng cỡ và trượt từng mảnh (`scripts/try_compact.py`, 4 bộ sát ngưỡng, 110 giây, đo trên cùng các khối
+nên không bị nhiễu seed):
+
+- cho ghép xen các khối cùng cỡ của seed khác (dài hơn khối ngắn nhất ≤ 2%), có khi mép khớp nhau hơn: dải n+1 bộ chỉ ngắn
+  thêm 0–0,3 mm;
+- sau khi ghép, trượt từng mảnh sang trái hết mức: thêm 1,3–2,6 mm (chủ yếu do khe 1,01 thay cho 1,02 mm). Mảnh cuối dải bị
+  chặn bởi một chuỗi mảnh khít liền từ mép trái tấm vải, nên trượt riêng từng mảnh không rút được chiều dài.
+
+Dải n+1 bộ vẫn dư 12–42 mm (`set_000700` 12 mm, `set_000350` 33 mm, `set_000000` 36 mm, `set_000450` 42 mm).
 
 Pha 2 chỉ thêm được 1 bộ ở ~2/20 bộ đề; phần lớn kết quả đến từ pha 1. Nhiều bộ đề nằm sát ngưỡng (vd. `set_000600`
 31,93, `set_000350` 9,95, `set_000700` 28,95 "bộ lẻ"), nên chạy lại có thể lệch ±1 bộ chỉ vì seed. Log của solver giờ in
