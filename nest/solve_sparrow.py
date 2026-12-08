@@ -194,7 +194,7 @@ PHASE_B_CHUNK = 20         # s per phase-B run; the next run restarts from the b
 
 
 def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
-          baseline_seconds=BASELINE_SECONDS, workers_each=WORKERS_EACH):
+          baseline_seconds=BASELINE_SECONDS, workers_each=WORKERS_EACH, trace=None):
     """v8, block packing aimed at one more set. Returns (solution, n); time_limit is the wall-clock budget.
 
     1. greedy floor (blf), on the main thread while phase A runs;
@@ -272,6 +272,8 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
             if sol is None:
                 continue
             w = sol["strip_width"]
+            if trace is not None:                   # every finished block, for experiments
+                trace.append((m, w, sol))
             mark = ""
             if m not in block or w < block[m][0]:
                 block[m] = (w, sol)
