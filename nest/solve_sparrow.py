@@ -20,13 +20,16 @@ import itertools
 import json
 import math
 import os
+import signal
+import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
 
 from . import sparrow_bridge as sb
 from .checker import check
-from .geometry import load_instance
+from .geometry import instance_to_dict, load_instance
 from .render import render_svg
 
 BASELINE_SECONDS = 6       # quick greedy floor
@@ -40,6 +43,54 @@ HARD_STOP_SECONDS = 2      # kill whatever still runs this close to the total bu
 MIN_JOB_SECONDS = 8        # do not start a sparrow run shorter than this
 TARGET_SLACK = 0.05        # mm: stop sparrow once the strip is this much inside the fabric (f32 rounding)
 POLL = 0.2
+
+
+FALLBACK_SPARE = 4          # s: Model 2 is asked to finish this much before it gets killed (it stops its
+                            # search 4 s before that; closing its 20-process pool can take a few seconds)
+
+
+def kill_tree(proc):
+    """Kills a process and its children (Model 2 runs a process pool)."""
+    if proc.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        os.killpg(proc.pid, signal.SIGKILL)
+    proc.wait()
+
+
+def fallback(inst, until, threads, log):
+    """Packing without sparrow until `until` (wall clock): the NOTE Model 2 in its own process, killed at
+    `until` because its multi-start step does not watch the clock; when Model 2 cannot run (numba missing),
+    the greedy floor with 8 angles. Returns an unchecked solution, or None."""
+    from . import blf
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with tempfile.TemporaryDirectory() as d:
+        inp, out = os.path.join(d, "input.json"), os.path.join(d, "output.json")
+        with open(inp, "w", encoding="utf-8") as f:
+            json.dump(instance_to_dict(inst), f)
+        log(f"  chạy Model 2 (NOTE), còn {until - time.time():.0f} giây")
+        cmd = [sys.executable, "-m", "note.solver", inp, "-o", out, "--until", f"{until - FALLBACK_SPARE:.3f}",
+               "--workers", str(threads)]
+        proc = subprocess.Popen(cmd, cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                start_new_session=os.name != "nt")
+        try:
+            _, err = proc.communicate(timeout=max(0.0, until - time.time()))
+        except subprocess.TimeoutExpired:
+            kill_tree(proc)
+            log("  Model 2 quá giờ, đã dừng")
+            return None
+        if proc.returncode == 0 and os.path.exists(out):
+            with open(out, encoding="utf-8") as f:
+                return json.load(f)
+        tail = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["?"]
+        log(f"  Model 2 không chạy được ({tail[0]})")
+    secs = until - time.time()
+    if secs < 2:
+        return None
+    log(f"  chạy solver nền {secs:.0f} giây, 8 góc xoay")
+    return blf.solve(inst, time_limit=secs, angles=[k * math.pi / 4 for k in range(8)])[0]
 
 
 def threads_available():
@@ -229,13 +280,21 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     block = {}        # m -> (width, sparrow solution) of the shortest strip for m sets
     shapes = {}       # m -> that block upright and turned 180 degrees, with the profiles of its edges
     running = {}      # SparrowJob -> m
+    broken = []       # why sparrow could not start, if it could not
+    launched = [0]    # sparrow runs started
 
     def start(m, until, warm=None, target=None):
         secs = int(until - time.time()) - OVERSHOOT_SECONDS
         if secs < MIN_JOB_SECONDS:
             return False
         ext = sb.to_ext(inst, m, sep, name=f"b{m}")
-        running[sb.SparrowJob(ext, secs, workers_each, next(seeds), warm, target)] = m
+        try:
+            job = sb.SparrowJob(ext, secs, workers_each, next(seeds), warm, target)
+        except OSError as e:     # no sparrow binary (it is built from source, not in the repo) or not runnable
+            broken.append(e)
+            return False
+        running[job] = m
+        launched[0] += 1
         return True
 
     def chunk_end(chunks=1):
@@ -356,6 +415,16 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
             if reap() and on_solution is not None:   # early line-ups only for the live view
                 combine("pha 1")
         combine("pha 1")
+
+        if not block and (broken or launched[0]):   # sparrow missing, or every run crashed
+            why = f"không chạy được sparrow ({broken[0]})" if broken else "sparrow không trả về khối nào"
+            say(f"[{clock():5.1f}s] {why}; dùng solver dự phòng")
+            sol = fallback(inst, deadline, threads, say)
+            res = check(inst, sol) if sol else None
+            if res is not None and res["valid"] and res["n"] > best["n"]:
+                best["sol"], best["n"], best["src"] = sol, res["n"], "solver dự phòng"
+                if on_solution is not None:
+                    on_solution(best["sol"], best["n"])
 
         # phase B: aim at one more set, re-planning after every run
         refill()
