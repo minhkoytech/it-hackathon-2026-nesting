@@ -152,15 +152,18 @@ Mở http://127.0.0.1:8000 rồi:
 
 1. **Bộ rập:** chọn 1 trong 1000 bộ train, mở tệp JSON hoặc dán JSON. Trang hiện kích thước vải, số loại mảnh, diện tích 1 bộ,
    trần theo diện tích và hình từng loại mảnh.
-2. **Thuật toán:** "Nhanh" (solver nền) hoặc "Mạnh" (sparrow), chỉnh thời gian tối đa (≤ 115 giây), bấm **Xếp vải**.
+2. **Thuật toán:** "Mạnh" (sparrow, tối đa 120 giây), bấm **Xếp vải**. Chế độ "Nhanh" (solver nền 30 giây) đã bỏ.
 3. **Kết quả:** số bộ, % dùng vải, vải thừa, thời gian, trạng thái checker; sơ đồ phóng to/kéo được, rê chuột xem mảnh,
    bấm vào mảnh để làm nổi cả bộ.
-4. **Các lần chạy:** bảng so sánh các lần chạy (vd. Nhanh vs Mạnh trên cùng bộ), tải JSON đáp án hoặc JSON cho trang BTC.
-5. **Chấm tệp đáp án:** tải lên một JSON đầu ra bất kỳ để chấm bằng checker; nếu sai, trang liệt kê từng vi phạm
+4. **Các bước thuật toán:** nhật ký từng bước của lần chạy (pha 1 xếp khối, pha 2 nén thêm bộ, kết quả), hiện trực tiếp
+   khi đang chạy và được lưu theo từng lần chạy; tải về dạng .txt.
+5. **Các lần chạy:** bảng so sánh các lần chạy (vd. hai lần trên cùng bộ); bấm một dòng để xem lại sơ đồ và các bước của nó,
+   tải JSON đáp án hoặc JSON cho trang BTC.
+6. **Chấm tệp đáp án:** tải lên một JSON đầu ra bất kỳ để chấm bằng checker; nếu sai, trang liệt kê từng vi phạm
    (mảnh ra ngoài vải, khe < 1 mm, thiếu mảnh, mảnh bị méo/lật…).
 
 Máy chủ Python dùng NumPy và Shapely cho solver/checker (`web/requirements.txt`); giao diện là HTML/CSS/JS thuần
-(`web/static/`). Mỗi lần chỉ chạy một tác vụ xếp vì cả hai thuật toán dùng gần hết nhân CPU.
+(`web/static/`). Mỗi lần chỉ chạy một tác vụ xếp vì thuật toán dùng gần hết nhân CPU.
 
 ## Deploy Vercel
 
