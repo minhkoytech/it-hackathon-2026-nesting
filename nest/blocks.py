@@ -12,7 +12,8 @@ import numpy as np
 from . import sparrow_bridge as sb
 
 TARGET_BLOCK_PIECES = 30     # phase A block sizes are chosen around this many pieces (tuned: 30 > 60 > 120)
-MAX_BLOCK_PIECES = 150
+MAX_BLOCK_PIECES = 150       # ... with pieces of the median training size; see block_target
+TRAIN_FINENESS = 11.2        # fabric width / typical piece size, median over the 1000 training sets (6.9 to 19.1)
 FIT_EPS = 1e-6               # mm: the last block must end this far inside the fabric
 SEAM_CLEAR = 1.02            # mm kept between pieces of neighbouring blocks (fabric gap 1.0 + margin)
 SEAM_BAND = 0.25             # mm: block edges are compared in horizontal bands this tall
@@ -20,17 +21,34 @@ SEAM_STEP = 0.1              # mm: piece outlines are sampled this densely
 SEAM_DEPTH = 100.0           # mm: only pieces this close to a block wall shape its edge
 
 
-def pick_block_sizes(inst, k, cap, target=TARGET_BLOCK_PIECES, max_pieces=MAX_BLOCK_PIECES):
+def fineness(inst):
+    """Fabric width over the typical piece size (square root of the mean piece area)."""
+    return inst.W / math.sqrt(inst.set_area / inst.pieces_per_set)
+
+
+def block_target(inst):
+    """(target, max_pieces) for phase A. Pieces smaller than the training median get proportionally more
+    per block, so a block keeps about the same length in piece sizes. With 40 mm squares and triangles,
+    30-piece blocks were single columns 42 mm long and used 72% of the fabric; 4x bigger blocks used 85%."""
+    k = max(1.0, fineness(inst) / TRAIN_FINENESS)
+    return TARGET_BLOCK_PIECES * k, MAX_BLOCK_PIECES * k
+
+
+def pick_block_sizes(inst, k, cap, target=None, max_pieces=None):
     """k block sizes (sets per block) whose piece counts are closest to `target` pieces."""
+    if target is None:
+        target, max_pieces = block_target(inst)
     p = inst.pieces_per_set
     cands = [m for m in range(1, max(1, cap) + 1) if m == 1 or m * p <= max_pieces]
     cands.sort(key=lambda m: (abs(math.log(m * p / target)), m))
     return sorted(cands[:k])
 
 
-def phase_a_runs(inst, slots, cap, target=TARGET_BLOCK_PIECES, max_pieces=MAX_BLOCK_PIECES):
+def phase_a_runs(inst, slots, cap, target=None, max_pieces=None):
     """One run per block size; when there are fewer sizes than slots (big sets), the sizes closest to
     `target` pieces get a second seed instead of leaving a slot idle."""
+    if target is None:
+        target, max_pieces = block_target(inst)
     sizes = pick_block_sizes(inst, slots, cap, target, max_pieces)
     ranked = sorted(sizes, key=lambda m: abs(math.log(m * inst.pieces_per_set / target)))
     return sizes + [ranked[i % len(ranked)] for i in range(slots - len(sizes))]
