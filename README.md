@@ -488,3 +488,40 @@ Gấp 10 lần thời gian chỉ làm khối dày thêm ~1,2%, và phần lớn 
 mốc 550 s đã có ~4/5 phần tăng, 550 s sau chỉ thêm ~0,2%. Tính ra mỗi lần gấp đôi thời gian được ~0,35%, nên bản SIMD (nhanh
 1,6-2 lần) chỉ lợi ~0,3%, chìm trong may rủi ±1 bộ. Nếu cả 20 bộ đều dày thêm 1,2% thì tổng là **399 bộ (~83,7%)**: đây
 là trần của cách làm hiện tại kể cả khi máy nhanh gấp 10 lần; muốn hơn phải có cách xếp mới, không phải chỉ chạy lâu hơn.
+
+### Đầu vào lạ và máy yếu
+
+Đề (bản 08/12) ghi bộ test chung kết "dùng khác đường viền hoặc khác khoảng giá trị" so với 1000 bộ train. Bộ nào lỗi
+hoặc quá 2 phút bị tính cả tấm vải là vải thừa, và máy chấm chưa công bố. Vì vậy đã thử v8 ở ngoài vùng của bộ train.
+
+#### 18 đầu vào lạ
+
+`scripts/stress_inputs.py` tạo các đầu vào nằm trong giới hạn của đề (tới 30 loại và 40 mảnh mỗi bộ, 3-256 đỉnh, hình
+tròn). `scripts/stress_run.py` chạy từng đầu vào như máy chấm: tiến trình mới, tính cả thời gian khởi động Python, giới
+hạn 2 phút, rồi chấm bằng checker. Số bộ là của bản hiện tại:
+
+| Đầu vào | Nội dung | Mảnh/bộ | Trần diện tích | n | Vải dùng |
+|---|---|---|---|---|---|
+| `statement_example` | ví dụ trong đề: 2 chữ nhật 60 × 80, 1 hình tròn r = 50 | 3 | 515,6 | 440 | 85,3% |
+| `small_set_7500` | vuông 40 mm, tam giác vuông cạnh 40 mm | 2 | 3750 | **3208** (v8 cũ 2700) | 85,5% |
+| `one_circle_7000` | 1 hình tròn r = 20 | 1 | 7162 | 5157 | 72,0% |
+| `circles` | 6 hình tròn r = 30-150 | 6 | 72,3 | 60 | 82,9% |
+| `pants_circles` | `set_000000` thêm 3 hình tròn | 15 | 32,0 | 27 | 84,3% |
+| `collinear` | đa giác có đỉnh thẳng hàng | 4 | 71,8 | 67 | 93,4% |
+| `max40_types30` | 30 loại, 40 mảnh/bộ | 40 | 14,5 | 11 | 76,1% |
+| `v256_negative` | hình sao 256 đỉnh, toạ độ âm | 8 | 54,1 | 32 | 59,1% |
+| `thin_slivers` | dải 1000 × 3 và 3000 × 5 mm, kèm hình sao | 6 | 157,0 | 66 | 42,0% |
+| `big_pieces` | 3 mảnh rộng ~1000-1400 mm | 3 | 4,1 | 2 | 48,9% |
+| `huge_one_set` | 1 mảnh 5000 × 1400, 1 vuông 50 | 2 | 1,3 | 1 | 77,8% |
+| `too_large` | mảnh 6300 × 20, dài hơn đường chéo tấm vải | 2 | 71,4 | 0 (đúng) | 0% |
+| `scale040_000250` | `set_000250` thu nhỏ 0,4 lần | 27 | 262,5 | 215 | 81,9% |
+| `scale050_000150` | `set_000150` × 0,5 | 30 | 43,2 | 35 | 81,0% |
+| `scale060_000000` | `set_000000` × 0,6 | 12 | 99,6 | 85 | 85,3% |
+| `scale150_000300` | `set_000300` × 1,5 | 31 | 9,7 | 8 | 82,2% |
+| `scale250_000700` | `set_000700` × 2,5 | 11 | 5,6 | 4 | 71,5% |
+| `scale400_000000` | `set_000000` × 4 | 12 | 2,2 | 1 | 44,6% |
+
+\- Cả 18 đầu vào đều hợp lệ và ≤ 110 giây kể cả khởi động Python. Lâu nhất là 109,9 giây, với 6416 mảnh trên tấm vải.\
+\- Mảnh quần thu nhỏ (×0,4 đến ×0,6, tới ~5800 mảnh) vẫn dùng 81-85% vải như bộ train.\
+\- Mảnh phóng to (×2,5, ×4) chỉ còn vài bộ trên tấm vải; thêm 1 bộ nữa cần ~90% vải, nên mất nhiều vì làm tròn.\
+\- Dải dài 3000 mm chỉ dùng 42% vải, vì khối nào cũng dài ≥ 2600 mm. Hiếm với rập quần nên để lại.
