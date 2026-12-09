@@ -89,6 +89,9 @@ set PATH=..\llvm-dlltool;%PATH%
 cargo build --release --features only_final_svg
 ```
 
+File `sparrow.exe` không nằm trong repo. Nếu chưa build, `nest.solve_sparrow` vẫn chạy: nó tự lùi về Model 2 theo NOTE
+(cần numba), hoặc về solver nền nếu thiếu cả numba, nhưng kém hơn (xem **Khi không có sparrow**).
+
 `patches/sparrow-target-width.patch` là phần đội sửa trong sparrow: thêm tùy chọn `--target-width` để sparrow **dừng ngay khi dải
 đã vừa tấm vải** (≤ 6000 mm) thay vì nén tiếp vô ích; nhờ vậy CPU được chuyển sang thử thêm bộ. Patch cũng thêm 2 tùy chọn chỉ
 dùng để đo: `--simpl-tolerance` (đơn giản hoá hình mảnh) và `--concavity-cutoff` (lấp khe hẹp); solver không dùng chúng.
