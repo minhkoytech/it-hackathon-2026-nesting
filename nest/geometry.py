@@ -81,6 +81,13 @@ def instance_from_dict(d):
     return inst
 
 
+def instance_to_dict(inst):
+    """The input JSON of an Instance, as instance_from_dict reads it."""
+    return {"L": inst.L, "W": inst.W, "pieces": [
+        {"id": p.id, "quantity": p.quantity, "radius": p.radius} if p.is_circle else
+        {"id": p.id, "quantity": p.quantity, "vertices": [list(v) for v in p.vertices]} for p in inst.pieces]}
+
+
 def load_instance(path):
     with open(path, encoding="utf-8") as f:
         return instance_from_dict(json.load(f))
