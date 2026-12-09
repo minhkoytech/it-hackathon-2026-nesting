@@ -91,7 +91,11 @@ class SparrowJob:
             cmd += ["--workers", str(workers)]
         if target is not None:
             cmd += ["--target-width", f"{target:.3f}"]
-        self.proc = subprocess.Popen(cmd, cwd=self.work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            self.proc = subprocess.Popen(cmd, cwd=self.work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:                  # binary missing or not runnable here: leave no scratch folder behind
+            shutil.rmtree(self.work, ignore_errors=True)
+            raise
 
     def done(self):
         return self.proc.poll() is not None
