@@ -14,9 +14,12 @@ Model 3, machine learning (phase 3): Model 2 plus two XGBoost models from note/m
   positions inside the packer. Alone that learned rule packs ~3% worse than Best-Fit; added to the best-fit key
   (w_bf = 1) it packs ~0.9% better on 20 unseen training sets, so the learned strategies use that blend.
 """
+import argparse
+import json
 import math
 import os
 import random
+import sys
 import time
 from multiprocessing import Pool
 
@@ -252,3 +255,26 @@ def model2(path, time_limit=110.0, workers=None, model_file=None, strategy_ranke
     sol = E.to_solution(tb, *lay) if lay is not None else {"placements": []}
     say(f"[{time.time() - t_start:5.1f}s] result {n} sets from {src} ({strat}), {evals} annealing layouts")
     return sol, n, {"frac": frac_best, "strategy": strat, "source": src, "evals": evals}
+
+
+def main():
+    """Model 2 on one input: python -m note.solver input.json -o output.json [--time 110 | --until EPOCH]
+    [--workers N]. nest.solve_sparrow runs it this way when sparrow is missing, with --until (a wall-clock time,
+    so that starting Python, numba and the pool counts too), and kills it at its own deadline."""
+    ap = argparse.ArgumentParser()
+    ap.add_argument("input")
+    ap.add_argument("-o", "--output", required=True)
+    ap.add_argument("--time", type=float, default=110.0)
+    ap.add_argument("--until", type=float, help="finish by this time.time() instead of --time seconds from now")
+    ap.add_argument("--workers", type=int)
+    a = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    seconds = a.until - time.time() if a.until else a.time
+    sol, _, _ = model2(a.input, time_limit=seconds, workers=a.workers, log=lambda m: print(m, flush=True))
+    with open(a.output, "w", encoding="utf-8") as f:
+        json.dump(sol, f)
+
+
+if __name__ == "__main__":
+    main()
