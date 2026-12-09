@@ -96,11 +96,21 @@
           <div class="progress-box">
             <div class="progress-head"><strong id="progressTitle">Đang xếp…</strong><span id="progressTime">0 / 0 giây</span></div>
             <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-            <pre class="progress-log" id="progressLog"></pre>
           </div>
         </div>
         <p class="viewer-hint">Lăn chuột để phóng to · kéo để di chuyển · bấm vào một mảnh để làm nổi cả bộ của nó · bấm nền để bỏ chọn</p>
         <ul class="errors" id="errors" hidden></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 class="display">Các bước thuật toán</h2>
+          <div class="row-buttons">
+            <button class="btn btn-ghost" id="dlLog" type="button" disabled>Tải nhật ký <span class="arr" aria-hidden="true">↓</span></button>
+          </div>
+        </div>
+        <p class="steps-title" id="stepsTitle">Chưa có lần chạy nào. Các bước của mỗi lần chạy được lưu ở đây; bấm một dòng trong “Các lần chạy” để xem lại.</p>
+        <pre class="steps-log" id="stepsLog" hidden></pre>
       </div>
 
       <div class="card">

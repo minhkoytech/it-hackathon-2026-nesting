@@ -430,11 +430,42 @@ function showRun(i) {
   renderKpis(run);
   drawFabric(run);
   renderRuns();
+  renderSteps(run, i);
 }
 
-function addRun(engine, solution, stats) {
-  state.runs.push({ engine, solution, stats, input: state.input, inputName: state.inputName, summary: state.summary, colors: state.colors });
+function addRun(engine, solution, stats, log = null) {
+  state.runs.push({ engine, solution, stats, log, input: state.input, inputName: state.inputName, summary: state.summary, colors: state.colors });
   showRun(state.runs.length - 1);
+}
+
+/* ------------------------------------------------------------------ algorithm steps (the log of each run) */
+
+function setSteps(title, lines) {
+  $("stepsTitle").textContent = title;
+  const el = $("stepsLog");
+  el.hidden = !lines;
+  el.textContent = lines ? lines.join("\n") : "";
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderSteps(run, i) {
+  const head = `Lần chạy ${i + 1} · ${run.inputName} · ${ENGINE_LABEL[run.engine]} · ${run.stats.n} bộ`;
+  const has = Boolean(run.log && run.log.length);
+  if (has) setSteps(`${head} · ${run.log.length} bước`, run.log);
+  else setSteps(`${head}: đáp án tải lên, không có bước chạy.`, null);
+  $("dlLog").disabled = !has;
+}
+
+function stepsText(run) {
+  const st = run.stats;
+  const secs = st.seconds == null ? "" : `${fmtNum(st.seconds, 1)} giây, `;
+  return [
+    `Bộ rập: ${run.inputName}`,
+    `Thuật toán: ${ENGINE_LABEL[run.engine]}`,
+    `Kết quả: ${st.n} bộ, dùng vải ${fmtNum(st.utilization * 100, 2)}%, vải thừa ${fmtInt(st.waste_area)} mm², ${secs}checker ${st.valid ? "hợp lệ" : "lỗi"}`,
+    "",
+    ...run.log,
+  ].join("\n") + "\n";
 }
 
 /* ------------------------------------------------------------------ solving (real-time SSE) */
@@ -865,11 +896,13 @@ async function solve() {
   prog.hidden = false;
   $("progressTitle").textContent = `Đang xếp bằng thuật toán ${ENGINE_LABEL[engine]}…`;
   $("progressFill").style.width = "0%";
-  $("progressLog").textContent = "";
   $("progressTime").textContent = `0 / ${time} giây`;
   hideTooltip();
   startLive(engine);
   const logs = [];
+  const liveTitle = `Đang chạy · ${state.inputName} · ${ENGINE_LABEL[engine]}`;
+  setSteps(liveTitle, logs);
+  $("dlLog").disabled = true;
   let budget = MODE_RUNTIME[engine];
 
   const updateElapsed = (elapsed) => {
@@ -906,9 +939,7 @@ async function solve() {
       es.addEventListener("log", (e) => {
         const d = JSON.parse(e.data);
         logs.push(d.line);
-        const el = $("progressLog");
-        el.textContent = logs.join("\n");
-        el.scrollTop = el.scrollHeight;
+        setSteps(liveTitle, logs);
         updateElapsed(d.elapsed);
       });
 
@@ -938,7 +969,7 @@ async function solve() {
         if (cancelled) return;
         live.cancel = null;
         stopLive();
-        addRun(engine, d.result.solution, d.result.stats);
+        addRun(engine, d.result.solution, d.result.stats, logs.slice());
         resolve();
       });
 
@@ -964,6 +995,7 @@ async function solve() {
     stopLive();
     $("progressTitle").textContent = `Lỗi: ${e.message}`;
     $("progressFill").style.width = "0%";
+    setSteps(`Lỗi · ${state.inputName}: ${e.message}`, logs.length ? logs : null);
   } finally {
     $("solveBtn").disabled = false;
   }
@@ -980,8 +1012,9 @@ function readJsonFile(file) {
   });
 }
 
-function download(obj, name) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: "application/json" }));
+function download(obj, name, type = "application/json") {
+  const text = typeof obj === "string" ? obj : JSON.stringify(obj);
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement("a");
   a.href = url; a.download = name; a.click();
   requestAnimationFrame(() => URL.revokeObjectURL(url));
@@ -1009,6 +1042,12 @@ async function init() {
     $("strongEngine").title = "Sparrow chưa build; STRONG MODE sẽ dùng fallback 8 góc";
   }
   $("solveBtn").addEventListener("click", solve);
+  $("dlLog").addEventListener("click", () => {
+    const run = state.runs[state.current];
+    if (run && run.log && run.log.length) {
+      download(stepsText(run), `${baseName()}_cac_buoc.txt`, "text/plain;charset=utf-8");
+    }
+  });
 
   $("sampleSelect").addEventListener("change", (e) => { if (e.target.value) loadSample(e.target.value); });
   $("inputFile").addEventListener("change", async (e) => {
