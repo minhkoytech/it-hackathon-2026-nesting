@@ -571,3 +571,28 @@ solver trả kết quả ở giây ~44. Đo 10 bộ (`set_000000` … `set_00090
 
 Sửa: mỗi lượt bớt luồng để luôn có ≥ 3 lượt song song (20 luồng vẫn 5 × 4); và khi pha 2 bí, solver xếp thêm các cỡ khối
 chưa thử thay vì dừng. Với chỉ 1 luồng, `set_000000` và `set_000400` được 30 và 31 bộ (20 luồng: 30 và 32).
+
+#### Khi không có sparrow
+
+`sparrow.exe` phải build từ mã nguồn (Rust) và không nằm trong repo. Thử lệnh thi (110 giây) khi thiếu sparrow: trước
+đây solver **lỗi `FileNotFoundError` và không ghi đáp án**, tức bộ đó bị tính cả tấm vải. Lần thử 30 giây không lộ lỗi
+này, vì 30 giây quá ngắn nên solver không khởi động sparrow.
+
+Sửa: khi sparrow không khởi động được, hoặc mọi lượt sparrow đều lỗi, solver dùng thời gian còn lại cho Model 2 theo NOTE
+(`python -m note.solver ... --until`). Model 2 chạy trong tiến trình riêng, nhận một mốc giờ tuyệt đối (để thời gian
+khởi động Python, numba và 20 tiến trình con cũng được tính) và bị dừng cả cây tiến trình đúng hạn, vì bước multi-start
+của nó không theo dõi đồng hồ: với 7500 bộ nó chạy quá 6 phút. Nếu Model 2 không chạy được (thiếu numba, hết bộ nhớ),
+solver nền chạy nốt thời gian còn lại. Đáp án nền luôn được giữ.
+
+| Trường hợp (lệnh thi, 110 giây) | Trước | Bây giờ |
+|---|---|---|
+| `set_000000`, đủ sparrow | 30 bộ | 30 bộ |
+| `set_000000`, thiếu sparrow | lỗi, không có đáp án | 29 bộ (Model 2), 100,8 giây |
+| `set_000000`, sparrow chạy nhưng luôn lỗi | 26 bộ (solver nền), dừng ở giây 8,6 | 29 bộ (Model 2), 100,6 giây |
+| `set_000000`, thiếu sparrow và numba | lỗi, không có đáp án | 27 bộ (solver nền), 108,5 giây |
+| `small_set_7500`, thiếu sparrow | lỗi, không có đáp án | Model 2 bị dừng đúng hạn; 2701 bộ (solver nền), 107,8 giây |
+
+Bộ nhớ: lần thử đầu Model 2 bị hết bộ nhớ. Mỗi tiến trình con giữ chỗ (commit) ~1,5 GB, nên 20 tiến trình cần ~30 GB,
+dù chỉ dùng thật ~170 MB mỗi tiến trình. Riêng `import numpy` đã giữ chỗ 0,71 GB: OpenBLAS cấp sẵn bộ đệm cho cả 22 luồng
+CPU trong mỗi tiến trình. Model 2 không dùng BLAS, nên tiến trình dự phòng chạy với `OPENBLAS_NUM_THREADS=1`: mỗi tiến
+trình còn 0,18 GB (4 tiến trình: 6,65 → 0,69 GB).
