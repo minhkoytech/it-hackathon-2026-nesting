@@ -73,7 +73,10 @@ def fallback(inst, until, threads, log):
         log(f"  chạy Model 2 (NOTE), còn {until - time.time():.0f} giây")
         cmd = [sys.executable, "-m", "note.solver", inp, "-o", out, "--until", f"{until - FALLBACK_SPARE:.3f}",
                "--workers", str(threads)]
-        proc = subprocess.Popen(cmd, cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        # one BLAS thread per process: OpenBLAS otherwise commits buffers for every core in every pool process
+        # (1.5 GB each with 22 cores; 20 processes ran out of memory), and Model 2 does not use BLAS anyway
+        env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+        proc = subprocess.Popen(cmd, cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                 start_new_session=os.name != "nt")
         try:
             _, err = proc.communicate(timeout=max(0.0, until - time.time()))
