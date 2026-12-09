@@ -26,6 +26,7 @@ def main():
     ap.add_argument("--count", type=int, default=20)
     ap.add_argument("--time", type=int, default=110, help="total seconds per set")
     ap.add_argument("--threads", type=int, default=None, help="CPU threads per set (default: all but 2)")
+    ap.add_argument("--workers", type=int, default=None, help="sparrow threads per block run (default: WORKERS_EACH)")
     ap.add_argument("--parallel-sets", type=int, default=1, help="sets solved at once (1 = like the contest)")
     ap.add_argument("--tag", default="sparrow")
     ap.add_argument("--only", nargs="*", help="solve only these set names (e.g. set_000000)")
@@ -54,7 +55,8 @@ def main():
         inst = load_instance(path)
         threads = a.threads or max(4, solve_sparrow.threads_available() // a.parallel_sets)
         lines = []
-        sol, _ = solve_sparrow.solve(inst, a.time, threads, log=lines.append)
+        sol, _ = solve_sparrow.solve(inst, a.time, threads, log=lines.append,
+                                     workers_each=a.workers or solve_sparrow.WORKERS_EACH)
         secs = time.time() - t0
         res = check(inst, sol)
         name = os.path.splitext(os.path.basename(path))[0]
