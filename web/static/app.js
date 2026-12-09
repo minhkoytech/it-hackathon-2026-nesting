@@ -840,8 +840,11 @@ function stopLive() {
 function waitLiveSettled(maxWaitMs = 4500) {
   const t0 = performance.now();
   return new Promise((resolve) => {
+    // A hidden tab runs no animation frames, so a timer also ends the wait: the run still lands in the history.
+    const timer = setTimeout(resolve, maxWaitMs + 500);
     function check() {
       if ((live.queue.length === 0 && live.anims.size === 0) || performance.now() - t0 >= maxWaitMs) {
+        clearTimeout(timer);
         resolve();
       } else {
         requestAnimationFrame(check);
