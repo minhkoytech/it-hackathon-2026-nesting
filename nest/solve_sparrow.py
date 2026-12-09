@@ -207,7 +207,8 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     3. phase B aims at n + 1 sets: the shortest mix of blocks for n + 1 sets overshoots the fabric by
        some mm, so every block size in that mix needs the same relative squeeze. All slots run ~20 s
        sparrow runs on those sizes (most used first), each warm-started from the best block so far with
-       a new seed and that target width; after every run the mix and the targets are recomputed.
+       a new seed and that target width; after every run the mix and the targets are recomputed. When no
+       mix of the sizes packed so far holds n + 1 sets (few slots, so few sizes), more sizes are packed.
     """
     from . import blf
     from . import blocks as bk
@@ -237,8 +238,8 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         running[sb.SparrowJob(ext, secs, workers_each, next(seeds), warm, target)] = m
         return True
 
-    def chunk_end():
-        end = time.time() + PHASE_B_CHUNK + OVERSHOOT_SECONDS
+    def chunk_end(chunks=1):
+        end = time.time() + chunks * PHASE_B_CHUNK + OVERSHOOT_SECONDS
         return deadline if deadline - end < MIN_JOB_SECONDS + OVERSHOOT_SECONDS else end
 
     def widths():
@@ -290,6 +291,18 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
             say(f"[{clock():5.1f}s]   khối {m} bộ: dài {w:7.1f} mm = {(w + sep) / m:6.1f} mm/bộ{mark}")
         return better
 
+    def widen(goal):
+        """No line-up of the sizes packed so far holds goal sets: free slots pack the next untried sizes."""
+        tried = set(block) | set(running.values())
+        extra = [m for m in bk.pick_block_sizes(inst, len(tried) + slots, cap) if m not in tried]
+        started = []
+        for m in extra[:slots - len(running)]:
+            if not start(m, chunk_end(2)):
+                break
+            started.append(m)
+        if started:
+            say(f"[{clock():5.1f}s] pha 2: các cỡ khối đã có không ghép được {goal} bộ; xếp thêm khối m = {started}")
+
     def refill():
         """Phase B: fills free slots with runs aimed at best + 1 sets."""
         goal = best["n"] + 1
@@ -299,6 +312,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         lu = lineups()
         over, seq = lu.plan(goal)
         if not seq:
+            widen(goal)
             return
         counts = lu.counts(seq)
         share = {m: c * ws[m] for m, c in counts.items()}      # mm of the fabric each size takes
