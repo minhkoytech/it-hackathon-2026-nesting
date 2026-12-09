@@ -194,7 +194,8 @@ PHASE_B_CHUNK = 20         # s per phase-B run; the next run restarts from the b
 
 
 def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
-          baseline_seconds=BASELINE_SECONDS, workers_each=WORKERS_EACH, trace=None):
+          baseline_seconds=BASELINE_SECONDS, workers_each=WORKERS_EACH, trace=None,
+          on_place=None, on_solution=None):
     """v8, block packing aimed at one more set. Returns (solution, n); time_limit is the wall-clock budget.
 
     1. greedy floor (blf), on the main thread while phase A runs;
@@ -262,6 +263,11 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
                 f"checker {'hợp lệ' if res['valid'] else 'LỖI'}")
         if res["valid"] and res["n"] > best["n"]:
             best["sol"], best["n"], best["src"] = cand, res["n"], "khối"
+            if on_place is not None:
+                for placement in cand["placements"]:
+                    on_place(placement, [])
+            if on_solution is not None:
+                on_solution(best["sol"], best["n"])
 
     def reap():
         """Collects finished runs; True if any block got shorter."""
@@ -317,17 +323,29 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         say(f"[{clock():5.1f}s] pha 1: xếp khối m = {runs} bộ song song ({inst.pieces_per_set} mảnh/bộ)")
 
         # the greedy floor runs on the main thread while sparrow packs the blocks
-        base_sol, _ = blf.solve(inst, time_limit=baseline_seconds, angles=[k * math.pi / 2 for k in range(4)])
+        def on_blf_solution(sol, n):
+            if n > best["n"]:
+                best["sol"], best["n"] = sol, n
+                if on_solution is not None:
+                    on_solution(best["sol"], best["n"])
+            elif n == 0 and best["n"] == 0 and on_solution is not None:
+                on_solution(sol, 0)
+
+        base_sol, _ = blf.solve(inst, time_limit=baseline_seconds, angles=[k * math.pi / 2 for k in range(4)],
+                                on_place=on_place, on_solution=on_blf_solution)
         base_res = check(inst, base_sol)
-        if base_res["valid"]:
+        if base_res["valid"] and base_res["n"] > best["n"]:
             best["sol"], best["n"] = base_sol, base_res["n"]
+            if on_solution is not None:
+                on_solution(best["sol"], best["n"])
         say(f"[{clock():5.1f}s] solver nền: {best['n']} bộ (trần diện tích {ub:.2f})")
         if best["n"] >= cap:
             return best["sol"], best["n"]
 
         while running and time.time() < hard_stop:
             time.sleep(POLL)
-            reap()
+            if reap():
+                combine("pha 1")
         combine("pha 1")
 
         # phase B: aim at one more set, re-planning after every run

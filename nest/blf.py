@@ -32,6 +32,8 @@ class Orientation:
     verts: np.ndarray        # rotated vertices, shifted so min x = 0 and min y = 0
     width: float             # x extent of the real piece
     height: float            # y extent of the real piece
+    cx: float                # centroid x relative to min x = 0
+    cy: float                # centroid y relative to min y = 0
     left: np.ndarray         # per band: min x of inflated piece (inf if band empty)
     right: np.ndarray        # per band: max x of inflated piece (-inf if band empty)
     band0: int               # local index of the first band (bands cover [band0 + j, band0 + j + 1))
@@ -54,6 +56,11 @@ def build_orientation(type_index, pt, theta):
     mn = rot.min(axis=0)
     rot = rot - mn
     width, height = rot.max(axis=0)
+    if pt.is_circle:
+        cx = float((rot[:, 0].max() + rot[:, 0].min()) / 2)
+        cy = float((rot[:, 1].max() + rot[:, 1].min()) / 2)
+    else:
+        cx, cy = float(rot[:, 0].mean()), float(rot[:, 1].mean())
     infl = Polygon(rot).buffer(INFLATE, quad_segs=QUAD_SEGS)
     minx, miny, maxx, maxy = infl.bounds
     band0 = math.floor(miny)
@@ -64,7 +71,7 @@ def build_orientation(type_index, pt, theta):
     b = shapely.bounds(parts)              # NaN for empty parts
     left = np.where(np.isnan(b[:, 0]), np.inf, b[:, 0])
     right = np.where(np.isnan(b[:, 2]), -np.inf, b[:, 2])
-    return Orientation(type_index, theta, rot, float(width), float(height), left, right, band0, infl.area)
+    return Orientation(type_index, theta, rot, float(width), float(height), cx, cy, left, right, band0, infl.area)
 
 
 class Packer:
@@ -82,7 +89,7 @@ class Packer:
     def fits_at_all(self):
         return all(any(o.width <= self.L and o.height <= self.W for o in os) for os in self.orients)
 
-    def pack(self, order, score="left"):
+    def pack(self, order, score="left", on_place=None):
         """order: list of (set_id, type_index). Returns list of placements (set_id, type_index, orientation, X, Y)
         for the pieces that fit."""
         H = self.H
@@ -92,6 +99,7 @@ class Packer:
         placed = []
         for set_id, ti in order:
             best = None
+            trials = [] if on_place is not None else None
             for o in self.orients[ti]:
                 if o.width > self.L or o.height > self.W:
                     continue
@@ -107,6 +115,9 @@ class Packer:
                 X = np.maximum(X, 0.0)
                 ok = X + o.width <= self.L
                 if not ok.any():
+                    if trials is not None:
+                        y_fail = int(np.argmin(X))
+                        trials.append((o, float(X[y_fail]), float(y_fail), False))
                     continue
                 if score == "left":
                     key = np.where(ok, X * 1e4 + np.arange(nY), np.inf)
@@ -114,6 +125,11 @@ class Packer:
                     key = np.where(ok, (X + o.width) * 1e4 + np.arange(nY), np.inf)
                 Y = int(np.argmin(key))
                 k = key[Y]
+                if trials is not None:
+                    y_alt = 0 if Y > 25 else min(nY - 1, Y + max(30, nY // 3))
+                    if y_alt != Y and ok[y_alt] and abs(float(X[y_alt]) - float(X[Y])) > 2.0:
+                        trials.append((o, float(X[y_alt]), float(y_alt), True))
+                    trials.append((o, float(X[Y]), float(Y), True))
                 if best is None or k < best[0]:
                     best = (k, o, float(X[Y]), Y)
             if best is None:
@@ -125,29 +141,38 @@ class Packer:
             F[:pad] = -np.inf
             F[pad + H:] = -np.inf
             placed.append((set_id, ti, o, X, float(Y)))
+            if on_place is not None:
+                trial_dicts = [
+                    {
+                        "cx": round(tx + to.cx, 2),
+                        "cy": round(ty + to.cy, 2),
+                        "rot": round(math.degrees(to.theta) % 360, 2),
+                        "valid": valid_t,
+                    }
+                    for to, tx, ty, valid_t in trials
+                ]
+                on_place(_placement_dict(self.inst, set_id, ti, o, X, float(Y)), trial_dicts)
         return placed
 
 
+def _placement_dict(inst, set_id, ti, o, X, Y):
+    """Build one exact placement dictionary from an accepted orientation and offset."""
+    pt = inst.pieces[ti]
+    if pt.is_circle:
+        cx = X + (o.verts[:, 0].max() + o.verts[:, 0].min()) / 2
+        cy = Y + (o.verts[:, 1].max() + o.verts[:, 1].min()) / 2
+        return {"set_id": set_id, "piece_id": pt.id, "center": [cx, cy]}
+    # recompute from the original vertices so the output is an exact rigid copy
+    base = np.asarray(pt.vertices, dtype=float)
+    c, s = math.cos(o.theta), math.sin(o.theta)
+    rot = base @ np.array([[c, s], [-s, c]])
+    rot = rot - rot.min(axis=0) + np.array([X, Y])
+    return {"set_id": set_id, "piece_id": pt.id, "vertices": rot.tolist()}
+
+
 def to_solution(inst, placed, keep_sets):
-    out = []
-    for set_id, ti, o, X, Y in placed:
-        if set_id not in keep_sets:
-            continue
-        pt = inst.pieces[ti]
-        if pt.is_circle:
-            R = pt.radius / math.cos(math.pi / CIRCLE_SIDES)
-            # verts were the circumscribed polygon centred at origin, shifted by -min -> centre at (R', R')
-            cx = X + (o.verts[:, 0].max() + o.verts[:, 0].min()) / 2
-            cy = Y + (o.verts[:, 1].max() + o.verts[:, 1].min()) / 2
-            out.append({"set_id": set_id, "piece_id": pt.id, "center": [cx, cy]})
-        else:
-            # recompute from the original vertices so the output is an exact rigid copy
-            base = np.asarray(pt.vertices, dtype=float)
-            c, s = math.cos(o.theta), math.sin(o.theta)
-            rot = base @ np.array([[c, s], [-s, c]])
-            rot = rot - rot.min(axis=0) + np.array([X, Y])
-            out.append({"set_id": set_id, "piece_id": pt.id, "vertices": rot.tolist()})
-    return {"placements": out}
+    return {"placements": [_placement_dict(inst, set_id, ti, o, X, Y)
+                           for set_id, ti, o, X, Y in placed if set_id in keep_sets]}
 
 
 def complete_sets(inst, placed):
@@ -171,7 +196,8 @@ def make_order(inst, n, rng=None, jitter=0.0):
     return [(s, ti) for _, s, ti in items]
 
 
-def solve(inst, time_limit=60.0, angles=None, seed=0, verbose=False, start_ratio=0.72):
+def solve(inst, time_limit=60.0, angles=None, seed=0, verbose=False, start_ratio=0.72,
+          on_place=None, on_solution=None):
     t0 = time.time()
     if angles is None:
         angles = [k * math.pi / 2 for k in range(4)]
@@ -182,8 +208,8 @@ def solve(inst, time_limit=60.0, angles=None, seed=0, verbose=False, start_ratio
     rng = random.Random(seed)
     best_n, best_sol = 0, {"placements": []}
 
-    def attempt(n, jitter, score):
-        placed = packer.pack(make_order(inst, n, rng, jitter), score=score)
+    def attempt(n, jitter, score, place_cb=None):
+        placed = packer.pack(make_order(inst, n, rng, jitter), score=score, on_place=place_cb)
         done = complete_sets(inst, placed)
         # renumber kept sets 1..k
         keep = sorted(done)
@@ -199,12 +225,16 @@ def solve(inst, time_limit=60.0, angles=None, seed=0, verbose=False, start_ratio
     while time.time() - t0 < time_limit and best_n < ub:
         jitter = 0.0 if fails < 2 else 0.2
         score = "left" if fails % 2 == 0 else "right"
-        k, placed = attempt(target, jitter, score)
+        k, placed = attempt(target, jitter, score, on_place if tried == 0 else None)
         tried += 1
         if verbose:
             print(f"  ask n={target:3d} jitter={jitter:.2f} score={score:5s} -> complete {k}  ({time.time() - t0:.1f}s)")
         if k > best_n:
             best_n, best_sol = k, to_solution(inst, placed, set(range(1, k + 1)))
+            if on_solution is not None:
+                on_solution(best_sol, best_n)
+        elif tried == 1 and on_place is not None and on_solution is not None:
+            on_solution(best_sol, best_n)
         if k >= target:
             target, fails = k + 1, 0
         else:
