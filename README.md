@@ -117,6 +117,11 @@ python scripts/bench.py --count 20 --time 30 --angles 4 --jobs 10 --tag baseline
 python scripts/bench_sparrow.py --count 20 --time 110 --parallel-sets 1 --tag sparrow_v8   # thêm --only set_000400 ... để chạy vài bộ
 python scripts/bench_sparrow.py --tag thu --set PHASE_B_CHUNK=30   # đổi tạm một hằng số của solve_sparrow khi đo
 python scripts/tune_sparrow.py --sets set_000000 set_000400 --time 50 --configs cold_5x4 inc_2x10
+python scripts/bench_sparrow.py --count 10 --threads 6 --tag t6   # giả lập máy 8 luồng (6 luồng cho solver)
+
+# đầu vào lạ trong giới hạn của đề, chạy như máy chấm: tiến trình mới, giới hạn 2 phút, rồi chấm bằng checker
+python scripts/stress_inputs.py                 # ghi 18 đầu vào vào out/stress/inputs
+python scripts/stress_run.py --tag stress       # thêm --only small_set_7500 ... hoặc --threads 6
 
 # test checker với ví dụ trong đề
 python scripts/test_checker.py
