@@ -545,3 +545,20 @@ Khối to hơn có lợi khi mảnh nhỏ và đều. Nhưng khối to quá thì
 trung vị bộ train (11,2) bao nhiêu lần thì số mảnh mỗi khối tăng bấy nhiêu lần. Vuông + tam giác: **2700 → 3208 bộ**
 (85,5%). Hình tròn r = 20 chưa lên: khối ~113 hình tròn chỉ ngang solver nền (5157 so với 5163). Trong 20 bộ đo chỉ
 `set_000300`, `set_000900` đổi cỡ khối và vẫn được 18, 17 bộ, nên tổng 393 giữ nguyên.
+
+#### Máy ít luồng
+
+v8 dùng (số luồng của máy - 2) luồng và chia thành các lượt sparrow 4 luồng. Máy 8 luồng còn 6 luồng, tức 1 lượt × 4:
+chỉ thử được 1 cỡ khối và bỏ phí 2 luồng. Khi các khối cùng một cỡ không ghép được n+1 bộ, pha 2 không có việc gì làm và
+solver trả kết quả ở giây ~44. Đo 10 bộ (`set_000000` … `set_000900`, cách nhau 100), mỗi bộ 110 giây:
+
+| Cách chia | Tổng n | Ghi chú |
+|---|---|---|
+| 6 luồng, 1 lượt × 4 (v8 cũ) | 213 | 6/10 bộ dừng ở giây ~44 |
+| 6 luồng, 2 × 3 | 215 | |
+| 6 luồng, 3 × 2 | 216 | |
+| 6 luồng, bản sửa (tự chọn 3 × 2) | **216** | đủ ~105 giây mọi bộ |
+| 20 luồng, 5 × 4 (máy đo) | 218 | |
+
+Sửa: mỗi lượt bớt luồng để luôn có ≥ 3 lượt song song (20 luồng vẫn 5 × 4); và khi pha 2 bí, solver xếp thêm các cỡ khối
+chưa thử thay vì dừng. Với chỉ 1 luồng, `set_000000` và `set_000400` được 30 và 31 bộ (20 luồng: 30 và 32).
