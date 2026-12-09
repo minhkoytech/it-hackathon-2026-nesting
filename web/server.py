@@ -32,7 +32,6 @@ TRAIN_CANDIDATES = (
 )
 SAMPLE_RE = re.compile(r"^set_\d{6}\.json$")
 MAX_BODY = 32 * 1024 * 1024
-FAST_SECONDS = 30
 STRONG_SECONDS = 120
 TIME_LIMIT_MAX = STRONG_SECONDS
 
@@ -130,20 +129,14 @@ def run_job(job_id, inst, engine, seconds):
             })
 
         try:
-            if engine == "strong":
-                if not sparrow_available():
-                    log("Sparrow chưa build: dùng chiến lược mạnh dự phòng, 8 góc xoay")
-                    angles = [k * math.pi / 4 for k in range(8)]
-                    sol, _ = blf.solve(inst, time_limit=seconds, angles=angles,
-                                       start_ratio=0.72, on_place=on_place, on_solution=on_solution)
-                else:
-                    sol, _ = solve_sparrow.solve(inst, seconds, log=log,
-                                                 on_place=on_place, on_solution=on_solution)
-            else:
-                log("FAST MODE: solver nền nhanh, 4 góc xoay, dừng tại nghiệm hợp lệ tốt nhất")
-                angles = [k * math.pi / 2 for k in range(4)]
+            if not sparrow_available():
+                log("Sparrow chưa build: dùng chiến lược mạnh dự phòng, 8 góc xoay")
+                angles = [k * math.pi / 4 for k in range(8)]
                 sol, _ = blf.solve(inst, time_limit=seconds, angles=angles,
                                    start_ratio=0.72, on_place=on_place, on_solution=on_solution)
+            else:
+                sol, _ = solve_sparrow.solve(inst, seconds, log=log,
+                                             on_place=on_place, on_solution=on_solution)
             sol = drop_until_valid(inst, sol)
             elapsed = time.time() - job["started"]
             job["result"] = {"solution": sol, "stats": result_stats(inst, sol, elapsed, engine)}
@@ -246,7 +239,6 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/info":
             return self.send_json({
                 "sparrow": sparrow_available(),
-                "fast_seconds": FAST_SECONDS,
                 "strong_seconds": STRONG_SECONDS,
                 "time_limit_max": TIME_LIMIT_MAX,
             })
@@ -285,8 +277,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"summary": summarize(inst)})
             if url.path == "/api/solve":
                 inst = instance_from_dict(body.get("input"))
-                engine = "strong" if body.get("engine") == "strong" else "fast"
-                seconds = STRONG_SECONDS if engine == "strong" else FAST_SECONDS
+                engine, seconds = "strong", STRONG_SECONDS     # one mode since the fast one was dropped
                 job_id = uuid.uuid4().hex[:12]
                 with JOBS_LOCK:
                     JOBS[job_id] = {"status": "queued", "engine": engine, "budget": seconds, "log": [],

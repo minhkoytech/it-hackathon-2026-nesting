@@ -4,9 +4,9 @@
 // smaller types share the neutral "other" fill, and the tooltip always names the exact piece.
 const PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 const OTHER = "#c9c1b2";
-const ENGINE_LABEL = { fast: "Nhanh (solver nền)", strong: "Mạnh (sparrow)", upload: "Tệp tải lên" };
-const ENGINE_SHORT = { fast: "Nhanh", strong: "Mạnh", upload: "Tệp tải lên" };
-const MODE_RUNTIME = { fast: 30, strong: 120 };
+const ENGINE_LABEL = { strong: "Mạnh (sparrow)", upload: "Tệp tải lên" };
+const ENGINE_SHORT = { strong: "Mạnh", upload: "Tệp tải lên" };
+const MODE_RUNTIME = { strong: 120 };
 const PAD = { left: 290, right: 140, top: 50, bottom: 170 };   // mm around the sheet, for axis labels
 
 const state = {
@@ -444,7 +444,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const live = {
   active: false,
   finishing: false,
-  engine: "fast",
+  engine: "strong",
   es: null,
   nodes: new Map(),      // key -> { el, cx, cy, rot, p, anim }
   byEl: new WeakMap(),   // SVGElement -> placement
