@@ -525,3 +525,23 @@ hạn 2 phút, rồi chấm bằng checker. Số bộ là của bản hiện t�
 \- Mảnh quần thu nhỏ (×0,4 đến ×0,6, tới ~5800 mảnh) vẫn dùng 81-85% vải như bộ train.\
 \- Mảnh phóng to (×2,5, ×4) chỉ còn vài bộ trên tấm vải; thêm 1 bộ nữa cần ~90% vải, nên mất nhiều vì làm tròn.\
 \- Dải dài 3000 mm chỉ dùng 42% vải, vì khối nào cũng dài ≥ 2600 mm. Hiếm với rập quần nên để lại.
+
+#### Khối nhiều mảnh hơn khi mảnh nhỏ
+
+Chỗ yếu là mảnh nhỏ và đều. Với vuông và tam giác 40 mm, khối ~30 mảnh chỉ là một cột dài 42 mm, và mối nối giữa ~160 cột
+làm mất nhiều vải: chỉ dùng 72%. So cỡ khối bằng `scripts/tune_blocks.py --inputs out/stress/inputs` (45 giây, 5 lượt × 4
+luồng, n ghép được từ các khối):
+
+| Đầu vào | ~30 mảnh/khối | ~60 | ~120 | ~240 |
+|---|---|---|---|---|
+| `one_circle_7000` | 4448 | 4836 | 5156 | 5566 |
+| `small_set_7500` | 2363 | 2671 | 3224 | 3267 |
+| `statement_example` | 412 | 432 | 443 | 410 |
+| `scale040_000250` | 212 | 212 | 212 | |
+| 4 bộ train có mảnh nhỏ nhất | 137 | 136 | 137 | |
+
+Khối to hơn có lợi khi mảnh nhỏ và đều. Nhưng khối to quá thì cuối tấm vải khó lấp: ở ~240 mảnh, ví dụ trong đề tụt còn
+410 bộ dù số bộ lẻ vẫn tăng. Quy tắc giữ lại: "khổ vải / cỡ mảnh" (cỡ mảnh = căn của diện tích trung bình một mảnh) vượt
+trung vị bộ train (11,2) bao nhiêu lần thì số mảnh mỗi khối tăng bấy nhiêu lần. Vuông + tam giác: **2700 → 3208 bộ**
+(85,5%). Hình tròn r = 20 chưa lên: khối ~113 hình tròn chỉ ngang solver nền (5157 so với 5163). Trong 20 bộ đo chỉ
+`set_000300`, `set_000900` đổi cỡ khối và vẫn được 18, 17 bộ, nên tổng 393 giữ nguyên.
