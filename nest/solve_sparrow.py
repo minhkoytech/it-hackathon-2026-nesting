@@ -191,6 +191,7 @@ def solve_strip(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=Non
 
 BLOCK_PHASE_SHARE = 0.45   # share of the sparrow time for the first round of blocks
 PHASE_B_CHUNK = 20         # s per phase-B run; the next run restarts from the best block (tuned: 16-20 >= 50)
+MIN_SLOTS = 3              # parallel sparrow runs on any machine: fewer threads each before fewer block sizes
 
 
 def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
@@ -214,6 +215,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     deadline = t_start + time_limit - SAFETY_SECONDS
     hard_stop = t_start + time_limit - HARD_STOP_SECONDS
     threads = threads or threads_available()
+    workers_each = min(workers_each, max(1, threads // MIN_SLOTS))   # 6 threads: 3 runs x 2, not 1 x 4
     slots = max(1, threads // workers_each)
     ub = inst.L * inst.W / inst.set_area
     cap = int(math.floor(ub + 1e-9))
