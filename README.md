@@ -20,7 +20,8 @@ mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
 \- So với solver nền (xếp tham lam, 342 bộ, 71,5%): **+51-52 bộ**.\
 \- Đã thử thêm 18 đầu vào lạ trong giới hạn của đề (hình tròn, 256 đỉnh, 40 mảnh/bộ, mảnh nhỏ/to hơn train ×0,4 đến ×4)
 và máy ít luồng: đều hợp lệ, ≤ 110 giây. Sửa 2 chỗ: khối nhiều mảnh hơn khi mảnh nhỏ (vuông + tam giác 40 mm: 2700 → 3208
-bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 213 → 216). Xem **Đầu vào lạ và máy yếu**.
+bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 213 → 216). Xem **Đầu vào lạ và máy yếu**.\- Máy chưa build sparrow: trước đây lệnh thi bị lỗi và không ghi đáp án; giờ solver lùi về Model 2 theo NOTE (`set_000000`:
+29 bộ, đủ sparrow 30). Xem **Khi không có sparrow**.
 
 ### Các bước tăng chính
 
@@ -205,7 +206,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | `scripts/tune_phaseb.py` | So sánh lịch pha 2: 1 lượt dài hay nhiều lượt ngắn nối tiếp, chạy tiếp từ khối tốt nhất hay chạy lại từ đầu |
 | `scripts/tune_restart.py` | So sánh lịch pha 1: 1 lượt dài hay nhiều lượt ngắn (nhiều seed) |
 | `scripts/tune_sparrow_cfg.py` | So sánh cài đặt của sparrow: chia thời gian khám phá/nén, đơn giản hoá hình, lấp khe hẹp |
-| `nest/solve_sparrow.py` | `solve()` = v8 (mức sàn, chạy song song với pha 1 → pha 1 xếp các cỡ khối ~30 mảnh song song (nhiều hơn khi mảnh nhỏ so với khổ vải; ≥ 3 lượt kể cả máy ít luồng) → ghép sát nhau → pha 2 nén đúng các khối cần cho n+1 bộ, lượt ~20 s); `solve_strip()` = v5: mức sàn bằng solver nền → pha 1 dò các số bộ có cửa (≤ 84% trần) song song → pha 2 mọi lượt đua vào số bộ kế tiếp: lượt "tiếp" (từ dải n+1 ngắn nhất) và lượt "nối" (từ n bộ + 1 bộ) |
+| `nest/solve_sparrow.py` | `solve()` = v8 (mức sàn, chạy song song với pha 1 → pha 1 xếp các cỡ khối ~30 mảnh song song (nhiều hơn khi mảnh nhỏ so với khổ vải; ≥ 3 lượt kể cả máy ít luồng) → ghép sát nhau → pha 2 nén đúng các khối cần cho n+1 bộ, lượt ~20 s); `solve_strip()` = v5: mức sàn bằng solver nền → pha 1 dò các số bộ có cửa (≤ 84% trần) song song → pha 2 mọi lượt đua vào số bộ kế tiếp: lượt "tiếp" (từ dải n+1 ngắn nhất) và lượt "nối" (từ n bộ + 1 bộ). Thiếu sparrow hoặc sparrow lỗi: `fallback()` chạy Model 2 tới hạn, rồi solver nền |
 | `scripts/tune_sparrow.py` | So sánh cách chia luồng / kiểu khởi đầu bằng độ dài dải cho n+1 bộ |
 | `patches/sparrow-target-width.patch` | Phần sửa trong sparrow: `--target-width` (dừng sớm khi dải vừa tấm vải); `--simpl-tolerance`, `--concavity-cutoff` để đo |
 | `nest/render.py` | Vẽ SVG (trục y hướng lên như đề) |
@@ -213,7 +214,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | `nest/site_format.py`, `scripts/to_site.py` | Chuyển đáp án sang file nạp được trên trang demo |
 | `web/server.py`, `web/static/` | Web demo: chọn bộ rập, xếp, xem sơ đồ, so sánh, chấm và tải đáp án |
 | `note/engine.py` | Máy xếp theo NOTE (numba): dải 1 mm, Bottom-Left / Bottom-Left-Fill, vị trí ứng viên theo lưới Y 2 mm, chấm điểm Bottom-Left, Best-Fit, mép phải hoặc bằng cây XGBoost |
-| `note/solver.py` | Model 1 (Bottom-Left), Model 2 (multi-start 10 chiến lược + SA/local search trên thứ tự và góc xoay), Model 3 (Model 2 + ML) |
+| `note/solver.py` | Model 1 (Bottom-Left), Model 2 (multi-start 10 chiến lược + SA/local search trên thứ tự và góc xoay), Model 3 (Model 2 + ML); `python -m note.solver` chạy Model 2, là solver dự phòng của v8 khi thiếu sparrow |
 | `note/ml.py`, `note/models/*.json` | Giai đoạn 3: tạo dữ liệu, huấn luyện XGBoost chấm vị trí ứng viên và chọn chiến lược theo đặc trưng bộ đề |
 | `scripts/ablation.py` | Chạy 3 model trên 20 bộ đo, kiểm tra bằng checker, in tổng n, vải thừa, % dùng vải, thời gian, số đáp án hợp lệ |
 
