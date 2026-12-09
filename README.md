@@ -17,7 +17,10 @@ mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
 
 \- **v8** (sparrow + xếp theo khối): **393 bộ** (chạy lại được 394), dùng trung bình ~82% vải, ≤ 108 giây/bộ, 20/20 đáp
 án hợp lệ.\
-\- So với solver nền (xếp tham lam, 342 bộ, 71,5%): **+51-52 bộ**.
+\- So với solver nền (xếp tham lam, 342 bộ, 71,5%): **+51-52 bộ**.\
+\- Đã thử thêm 18 đầu vào lạ trong giới hạn của đề (hình tròn, 256 đỉnh, 40 mảnh/bộ, mảnh nhỏ/to hơn train ×0,4 đến ×4)
+và máy ít luồng: đều hợp lệ, ≤ 110 giây. Sửa 2 chỗ: khối nhiều mảnh hơn khi mảnh nhỏ (vuông + tam giác 40 mm: 2700 → 3208
+bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 213 → 216). Xem **Đầu vào lạ và máy yếu**.
 
 ### Các bước tăng chính
 
