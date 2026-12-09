@@ -1,12 +1,12 @@
-# IT Hackathon 2026 – Xếp mảnh rập lên vải (bản thử nghiệm)
+# IT Hackathon 2026 - Xếp mảnh rập lên vải (bản thử nghiệm)
 
 Bản nghiên cứu sơ khởi: checker chính xác, solver nền (baseline), solver dùng động cơ sparrow, công cụ đo trên bộ train
 và công cụ chuyển đáp án sang định dạng trang demo của cuộc thi.
 
 > **Lưu ý thể lệ (Điều 9, 10, 22):** mã vòng chung kết phải viết trong 24 giờ thi. Mã này chỉ dùng lại được
 > nếu đã công khai trước 26/12/2026 và khai báo, và phần đó không được tính điểm sáng tạo/kỹ thuật.
-> Mã được viết với sự hỗ trợ của Claude (Anthropic) – nhớ khai báo công cụ AI.
-> sparrow (MIT) và jagua-rs (MPL-2.0) là mã nguồn mở của bên thứ ba – phải khai báo nếu dùng.
+> Mã được viết với sự hỗ trợ của Claude (Anthropic) - nhớ khai báo công cụ AI.
+> sparrow (MIT) và jagua-rs (MPL-2.0) là mã nguồn mở của bên thứ ba - phải khai báo nếu dùng.
 
 ## Tóm tắt kết quả
 
@@ -15,9 +15,9 @@ mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
 
 ### Hiện tại
 
-- **v8** (sparrow + xếp theo khối): **393 bộ** (chạy lại được 394), dùng trung bình ~82% vải, ≤ 108 giây/bộ, 20/20 đáp
-  án hợp lệ.
-- So với solver nền (xếp tham lam, 342 bộ, 71,5%): **+51–52 bộ**.
+\- **v8** (sparrow + xếp theo khối): **393 bộ** (chạy lại được 394), dùng trung bình ~82% vải, ≤ 108 giây/bộ, 20/20 đáp
+án hợp lệ.\
+\- So với solver nền (xếp tham lam, 342 bộ, 71,5%): **+51-52 bộ**.
 
 ### Các bước tăng chính
 
@@ -33,23 +33,23 @@ Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ).
 
 ### Đã thử nhưng không giữ
 
-- Sau v8 đã thử nhiều hướng: gộp khối, đổi lịch các pha, khởi động lại, cài đặt sparrow, lấp lỗ, khối tuần hoàn, giới hạn
-  góc xoay, sparrow bản SIMD, ghép xen khối cùng cỡ, trượt từng mảnh. Tất cả nằm trong mức may rủi ±1 bộ.
-- Chạy lại v8 không đổi gì đã lệch 393 ↔ 394, nên hơn kém 1 bộ chưa phải là cải tiến.
+\- Sau v8 đã thử nhiều hướng: gộp khối, đổi lịch các pha, khởi động lại, cài đặt sparrow, lấp lỗ, khối tuần hoàn, giới hạn
+góc xoay, sparrow bản SIMD, ghép xen khối cùng cỡ, trượt từng mảnh. Tất cả nằm trong mức may rủi ±1 bộ.\
+\- Chạy lại v8 không đổi gì đã lệch 393 ↔ 394, nên hơn kém 1 bộ chưa phải là cải tiến.
 
 ### Theo NOTE của nhóm và AI
 
-- Model 1 (Bottom-Left) **316** bộ, Model 2 (BLF + Best-Fit + multi-start + SA) **381**, Model 3 (Model 2 + XGBoost)
-  **382**: đều kém v8.
-- Học máy (XGBoost) chỉ thêm 1 bộ, trong mức may rủi. Chưa thử deep learning. Thể lệ cho phép nếu thư viện/mô hình công
-  khai, có khai báo và không dùng mạng lúc chấm, nhưng phép đo trần dưới đây cho thấy khó tăng nhiều về số bộ.
+\- Model 1 (Bottom-Left) **316** bộ, Model 2 (BLF + Best-Fit + multi-start + SA) **381**, Model 3 (Model 2 + XGBoost)
+**382**: đều kém v8.\
+\- Học máy (XGBoost) chỉ thêm 1 bộ, trong mức may rủi. Chưa thử deep learning. Thể lệ cho phép nếu thư viện/mô hình công
+khai, có khai báo và không dùng mạng lúc chấm, nhưng phép đo trần dưới đây cho thấy khó tăng nhiều về số bộ.
 
 ### Giới hạn
 
-- **Trần diện tích** (phủ kín 100%, không thể đạt): 476 bộ.
-- **90% vải** cần ~429 bộ (+35): khối phải dày ~92% trong khi hiện ~84,6%, nên không thực tế.
-- **Cho v8 chạy lâu gấp 10 lần** (1100 giây, 5 bộ sát ngưỡng): khối chỉ dày thêm ~1,2%. Trần của cách làm hiện tại là
-  ~**399 bộ (~83,7%)**; trong 2 phút thực tế được ~394–397 bộ.
+\- **Trần diện tích** (phủ kín 100%, không thể đạt): 476 bộ.\
+\- **90% vải** cần ~429 bộ (+35): khối phải dày ~92% trong khi hiện ~84,6%, nên không thực tế.\
+\- **Cho v8 chạy lâu gấp 10 lần** (1100 giây, 5 bộ sát ngưỡng): khối chỉ dày thêm ~1,2%. Trần của cách làm hiện tại là
+~**399 bộ (~83,7%)**; trong 2 phút thực tế được ~394-397 bộ.
 
 ### Vải đang mất ở đâu
 
@@ -171,10 +171,10 @@ cá nhân. Backend trên Linux dùng solver dự phòng cho chế độ **Mạnh
 2. Bấm **"Nạp bố trí"**, chọn file `*_site.json` tạo bằng `scripts/to_site.py`.
 3. Xem số **"Vi phạm"**, rồi bấm **"Nộp"** để xem số bộ, vải thừa và trạng thái.
 
-Điểm khác của trang demo so với đề (đã kiểm tra mã nguồn trang):
-- Chỉ tự nhận ra góc xoay 0/90/180/270°; góc khác phải kèm trường `rotation` (độ, 0–<360), `x`, `y` (`to_site.py` đã thêm).
-- Giới hạn tối đa **400 mảnh** trên tấm vải.
-- Khi xuất, trang ghi `piece_id` dạng `A1`, `A2`… (tên loại + số thứ tự), khác với đề (`piece_id` = tên loại).
+Điểm khác của trang demo so với đề (đã kiểm tra mã nguồn trang):\
+\- Chỉ tự nhận ra góc xoay 0/90/180/270°; góc khác phải kèm trường `rotation` (độ, 0-<360), `x`, `y` (`to_site.py` đã thêm).\
+\- Giới hạn tối đa **400 mảnh** trên tấm vải.\
+\- Khi xuất, trang ghi `piece_id` dạng `A1`, `A2`… (tên loại + số thứ tự), khác với đề (`piece_id` = tên loại).
 
 Đã đối chiếu: đáp án 29 bộ của `set_000000` được trang chấm **HỢP LỆ, 29 bộ, vải thừa 1.723.078,985 mm²**,
 trùng khớp tuyệt đối với `nest/checker.py`.
@@ -239,14 +239,14 @@ v7 cho kết quả trùng v6 ở cả 20 bộ (lợi ~1% về mm/bộ khi tinh c
 
 v8 hơn v7 ở 3 bộ (`set_000400` 31 → 32, `set_000600` 31 → 32, `set_000950` 23 → 24), không kém ở bộ nào. Hai thay đổi:
 
-- **Trượt khối sát nhau.** Trước đây các khối đứng cạnh nhau như hộp chữ nhật, cách nhau 1,02 mm từ "tường" tới "tường".
-  Nhưng mép các mảnh không phẳng, nên khối sau còn trượt sang trái được vài mm cho tới khi các *mảnh* (không phải
-  tường) cách nhau 1,02 mm; một khối cũng có thể xoay 180° nếu mép khớp hơn. Mỗi đường nối lấy lại ~2–5 mm, cả tấm
-  10–58 mm (`blocks.Lineups`: so mép hai khối theo từng dải ngang 0,25 mm, rồi quy hoạch động chọn dãy khối + hướng).
-- **Pha 2 nhắm thẳng n+1 bộ.** Sau pha 1, tính dãy khối ngắn nhất chứa n+1 bộ và nó dư bao nhiêu mm so với tấm vải;
-  mọi luồng nén đúng các cỡ khối trong dãy đó, mỗi lượt ~20 giây (khởi đầu từ khối tốt nhất, seed mới, có đích độ
-  dài). Hết mỗi lượt thì tính lại dãy và đích. v8 cũng bỏ lượt "nối" cả tấm (bỏ đi không làm giảm bộ nào) và không để trống
-  luồng ở pha 1 khi bộ có ít cỡ khối.
+\- **Trượt khối sát nhau.** Trước đây các khối đứng cạnh nhau như hộp chữ nhật, cách nhau 1,02 mm từ "tường" tới "tường".
+Nhưng mép các mảnh không phẳng, nên khối sau còn trượt sang trái được vài mm cho tới khi các *mảnh* (không phải
+tường) cách nhau 1,02 mm; một khối cũng có thể xoay 180° nếu mép khớp hơn. Mỗi đường nối lấy lại ~2-5 mm, cả tấm
+10-58 mm (`blocks.Lineups`: so mép hai khối theo từng dải ngang 0,25 mm, rồi quy hoạch động chọn dãy khối + hướng).\
+\- **Pha 2 nhắm thẳng n+1 bộ.** Sau pha 1, tính dãy khối ngắn nhất chứa n+1 bộ và nó dư bao nhiêu mm so với tấm vải;
+mọi luồng nén đúng các cỡ khối trong dãy đó, mỗi lượt ~20 giây (khởi đầu từ khối tốt nhất, seed mới, có đích độ
+dài). Hết mỗi lượt thì tính lại dãy và đích. v8 cũng bỏ lượt "nối" cả tấm (bỏ đi không làm giảm bộ nào) và không để trống
+luồng ở pha 1 khi bộ có ít cỡ khối.
 
 Lịch pha 2 (`scripts/tune_phaseb.py`, 3 bộ, 50 giây, 5 luồng, khởi đầu từ cùng một khối): 1 lượt 50 s nén được 1,80%,
 3 lượt 16 s 1,88%, 5 lượt 10 s 1,37%. Cùng một cỡ khối, chỉ đổi seed mà độ dài đã chênh ~3%, nên v8 chia lượt ~20 s để
@@ -254,7 +254,7 @@ mỗi lượt sau bắt đầu từ khối tốt nhất.
 
 #### Vì sao xếp theo khối tốt hơn
 
-Mọi bộ giống hệt nhau, nên thay vì bắt sparrow xếp một lúc 300–400 mảnh, ta xếp
+Mọi bộ giống hệt nhau, nên thay vì bắt sparrow xếp một lúc 300-400 mảnh, ta xếp
 khối m bộ (~60 mảnh) thật chặt rồi lặp lại dọc tấm vải. Với cùng thời gian, sparrow hội tụ tốt hơn hẳn trên bài nhỏ
 (vd. `set_000000`: khối 3 bộ đạt mật độ 85,7% sau 40 giây, cả tấm chỉ ~81% sau 100 giây); đường ranh thẳng giữa các
 khối gần như không tốn gì. Các khối cỡ khác nhau được ghép bằng bài toán cái túi không giới hạn (quy hoạch động theo số bộ, tính đúng tới mm lẻ).
@@ -286,7 +286,7 @@ Số bộ của từng bộ đề qua các phiên bản:
 | `set_000900` | 20,5 | 15 | 16 | 16 | **17** | **17** | 83,0% |
 | `set_000950` | 28,8 | 21 | 22 | 22 | 23 | **24** | 83,5% |
 
-#### Tinh chỉnh trước v8 (v5–v7)
+#### Tinh chỉnh trước v8 (v5-v7)
 
 Thử nghiệm tinh chỉnh (`scripts/tune_sparrow.py`, 6 bộ, 50 giây cho n+1 bộ, đo độ dài dải so với tấm vải):
 
@@ -301,7 +301,7 @@ Thử nghiệm tinh chỉnh (`scripts/tune_sparrow.py`, 6 bộ, 50 giây cho n+1
 → v5 chạy cả hai kiểu song song (3 lượt "tiếp" + 2 lượt "nối") và chỉ thử số bộ ≤ 84% trần diện tích
 (v4 chưa bao giờ vượt 81,3%), các lượt thừa làm seed phụ.
 
-Ghi chú: ở hầu hết các bộ, dải cho n+1 bộ chỉ còn dài hơn tấm vải 1–3% sau 2 phút; muốn lên thêm bộ nữa cần thuật toán
+Ghi chú: ở hầu hết các bộ, dải cho n+1 bộ chỉ còn dài hơn tấm vải 1-3% sau 2 phút; muốn lên thêm bộ nữa cần thuật toán
 nén tốt hơn chứ không chỉ thêm thời gian (vd. `set_000000`: 30 bộ cần dải 6000 mm, tốt nhất đạt 6066 mm).
 
 Tinh chỉnh khối (`scripts/tune_blocks.py`, 6 bộ, 45 giây, đo "số bộ lẻ" = 6000 mm ÷ mm/bộ tốt nhất):
@@ -321,8 +321,8 @@ Các thử nghiệm dưới đây đều nằm trong mức may rủi, nên solve
 | Thử nghiệm | Tổng n (20 bộ) | Ghi chú |
 |---|---|---|
 | v8 | **393** | |
-| Pha 2 gộp 2 khối đã trượt thành 1 khối rồi cho sparrow chạy tiếp | 392 | `set_000450` +1, `set_000400` và `set_000950` −1 (thiếu 17 mm; pha 1 kém may) |
-| Pha 1 dài hơn: 70% thời gian thay vì 45% | 392 | `set_000600` −1 (đạt 31,93 "bộ lẻ") |
+| Pha 2 gộp 2 khối đã trượt thành 1 khối rồi cho sparrow chạy tiếp | 392 | `set_000450` +1, `set_000400` và `set_000950` -1 (thiếu 17 mm; pha 1 kém may) |
+| Pha 1 dài hơn: 70% thời gian thay vì 45% | 392 | `set_000600` -1 (đạt 31,93 "bộ lẻ") |
 | v8 chạy lại, không đổi gì | 394 | `set_000450` 30, `set_000700` 29 nhưng `set_000600` 31: cùng một solver lệch ±1 bộ chỉ vì seed; 403,26 "bộ lẻ" |
 | v8 với sparrow bản SIMD | 393 | 402,59 "bộ lẻ", tốt hơn ở 9/20 bộ đề; xem dưới |
 
@@ -353,8 +353,8 @@ Cài đặt của sparrow (`scripts/tune_sparrow_cfg.py`, 40 giây, 5 seed, đ�
 | Tắt cả hai | 1,47% / 2,90% | |
 
 Chia thời gian khám phá/nén không đổi gì rõ (±0,1%, đổi chiều giữa hai lượt). Đơn giản hoá hình (phình mảnh ≤ 0,1% diện
-tích) nên giữ: tắt nó thì sparrow chậm hẳn (36–51 đỉnh/mảnh) và khối dài hơn ~0,5%. Đo trên đáp án v8, khoảng cách tới mảnh
-gần nhất có trung vị 1,07–1,18 mm (luật: ≥ 1 mm), nên phần vải mất vì mảnh phình chỉ cỡ 0,2%.
+tích) nên giữ: tắt nó thì sparrow chậm hẳn (36-51 đỉnh/mảnh) và khối dài hơn ~0,5%. Đo trên đáp án v8, khoảng cách tới mảnh
+gần nhất có trung vị 1,07-1,18 mm (luật: ≥ 1 mm), nên phần vải mất vì mảnh phình chỉ cỡ 0,2%.
 
 #### Lấp lỗ và trượt mối nối theo hình chính xác
 
@@ -368,7 +368,7 @@ cho dải 0,25 mm) chỉ được thêm ~0,13 mm mỗi mối nối, nên cũng k
 
 Pha 2 chạy lại từ đầu (seed mới, tới hết giờ) thay vì chạy tiếp từ khối tốt nhất: thử riêng thì nén được nhiều hơn
 (`scripts/tune_phaseb.py`, 6 trường hợp, 55 giây, khởi đầu từ khối trung vị: chạy lại 1,46%, chạy tiếp 1,04%, nửa nọ nửa
-kia 1,19%), nhưng chạy cả 20 bộ chỉ được **392** (`set_000350` +1, `set_000400` và `set_000600` −1). Trong solver thật,
+kia 1,19%), nhưng chạy cả 20 bộ chỉ được **392** (`set_000350` +1, `set_000400` và `set_000600` -1). Trong solver thật,
 khối của pha 1 là khối tốt nhất trong 5 cỡ (đã "may"), nên lượt mới khó thắng nó; nên giữ cách chạy tiếp.
 
 #### Chia luồng CPU
@@ -385,11 +385,11 @@ sparrow có thêm ~6 giây.
 #### Khối tuần hoàn
 
 Đo trên khối của sparrow, mép trái và mép phải mỗi khối hở trung bình ~10 mm so với thành
-thẳng; trượt các khối sát nhau chỉ lấy lại 2–4 mm, nên mỗi mối nối còn ~15–26 mm gần như trống (2,6–5% chiều dài khối).
+thẳng; trượt các khối sát nhau chỉ lấy lại 2-4 mm, nên mỗi mối nối còn ~15-26 mm gần như trống (2,6-5% chiều dài khối).
 Đã sửa sparrow để xếp "tuần hoàn": mỗi mảnh phải tránh cả bản sao của mọi mảnh lệch đúng một chu kỳ, nên các khối lặp lại
 khớp vào nhau, không còn mép thẳng. Đáp án hợp lệ (khe ≥ 1,02 mm cả giữa các bản sao), nhưng sparrow tìm kém hơn hẳn:
-sau 38 giây, chu kỳ dài hơn khối thường 0–8% (`set_000000`, `set_000100`, `set_000600`, `set_000850`); cho gấp 3 thời gian
-vẫn dài hơn 0,9–2,5%. Bắt đầu từ khối thường rồi ép tuần hoàn thêm 20 giây: ngắn thêm ~0,2%, so với ~0,1% khi chạy tiếp
+sau 38 giây, chu kỳ dài hơn khối thường 0-8% (`set_000000`, `set_000100`, `set_000600`, `set_000850`); cho gấp 3 thời gian
+vẫn dài hơn 0,9-2,5%. Bắt đầu từ khối thường rồi ép tuần hoàn thêm 20 giây: ngắn thêm ~0,2%, so với ~0,1% khi chạy tiếp
 như cũ, vẫn trong mức may rủi. Nên bỏ hướng này; sparrow giữ nguyên bản vá cũ.
 
 #### Giới hạn góc xoay
@@ -397,12 +397,12 @@ như cũ, vẫn trong mức may rủi. Nên bỏ hướng này; sparrow giữ ng
 Giới hạn góc xoay (`scripts/tune_sparrow_cfg.py --configs base d4 d8 aligned`, 6 trường hợp, 40 giây, 5 seed, 2 lượt;
 độ dư của khối tốt nhất / trung vị): xoay tự do **0,77% / 2,56%**, căn cạnh dài nhất theo mép vải (`aligned`: 2 cạnh dài
 nhất × 4 góc vuông) 1,32% / 2,61%, 8 góc 2,75% / 4,11%, 4 góc 2,99% / 4,06%. Giữ xoay tự do: sparrow cần các góc lệch
-nhỏ (các mảnh trong đề vốn lệch 0–2° so với trục) để mảnh khớp chặt.
+nhỏ (các mảnh trong đề vốn lệch 0-2° so với trục) để mảnh khớp chặt.
 
 #### sparrow bản SIMD
 
-Build với `--features simd`, `-C target-cpu=x86-64-v3`: nhanh hơn ~30–45% (số phép thử va chạm mỗi giây khi chạy
-1 tiến trình; khi chạy đủ 5 tiến trình × 4 luồng thì nhanh gấp 1,6–2 lần). Thử riêng từng khối (`scripts/tune_sparrow_cfg.py
+Build với `--features simd`, `-C target-cpu=x86-64-v3`: nhanh hơn ~30-45% (số phép thử va chạm mỗi giây khi chạy
+1 tiến trình; khi chạy đủ 5 tiến trình × 4 luồng thì nhanh gấp 1,6-2 lần). Thử riêng từng khối (`scripts/tune_sparrow_cfg.py
 --configs base simd`, 6 trường hợp, 40 giây, 5 seed × 2 lượt), độ dư so với khối ngắn nhất từng thấy: bản thường 1,12% (tốt
 nhất) / 2,31% (trung vị), bản SIMD **0,27% / 1,53%**. Nhưng chạy cả solver trên 20 bộ thì không hơn: 393 bộ, 402,59 "bộ lẻ" so
 với 394 bộ, 403,26 "bộ lẻ" của bản thường chạy lại cùng lúc. Có lẽ vì pha 1 chỉ có 1 seed mỗi cỡ khối nên may rủi vẫn lấn át,
@@ -413,31 +413,31 @@ còn pha 2 thì bắt đầu từ khối tốt nhất. Không đáng đổi các
 Ghép xen nhiều khối cùng cỡ và trượt từng mảnh (`scripts/try_compact.py`, 4 bộ sát ngưỡng, 110 giây, đo trên cùng các khối
 nên không bị nhiễu seed):
 
-- cho ghép xen các khối cùng cỡ của seed khác (dài hơn khối ngắn nhất ≤ 2%), có khi mép khớp nhau hơn: dải n+1 bộ chỉ ngắn
-  thêm 0–0,3 mm;
-- sau khi ghép, trượt từng mảnh sang trái hết mức: thêm 1,3–2,6 mm (chủ yếu do khe 1,01 thay cho 1,02 mm). Mảnh cuối dải bị
-  chặn bởi một chuỗi mảnh khít liền từ mép trái tấm vải, nên trượt riêng từng mảnh không rút được chiều dài.
+\- cho ghép xen các khối cùng cỡ của seed khác (dài hơn khối ngắn nhất ≤ 2%), có khi mép khớp nhau hơn: dải n+1 bộ chỉ ngắn
+thêm 0-0,3 mm;\
+\- sau khi ghép, trượt từng mảnh sang trái hết mức: thêm 1,3-2,6 mm (chủ yếu do khe 1,01 thay cho 1,02 mm). Mảnh cuối dải bị
+chặn bởi một chuỗi mảnh khít liền từ mép trái tấm vải, nên trượt riêng từng mảnh không rút được chiều dài.
 
-Dải n+1 bộ vẫn dư 12–42 mm (`set_000700` 12 mm, `set_000350` 33 mm, `set_000000` 36 mm, `set_000450` 42 mm).
+Dải n+1 bộ vẫn dư 12-42 mm (`set_000700` 12 mm, `set_000350` 33 mm, `set_000000` 36 mm, `set_000450` 42 mm).
 
 ### Theo NOTE của nhóm
 
 #### Các hướng trong tab NOTE
 
-- **Giai đoạn 1** (Bottom-Left, kiểm tra va chạm, kiểm tra hợp lệ) đã có trong `nest/blf.py` (solver nền) và
-  `nest/checker.py`.
-- **BLF và multi-start** đã có: solver nền thử lại với thứ tự xáo trộn, pha 1 chạy 5 lượt sparrow song song. Local
-  search chính là sparrow (guided local search có trọng số).
-- **Simulated Annealing trên thứ tự mảnh** (`scripts/try_sa_order.py`, 60 giây, giải mã bằng Bottom-Left): mục tiêu là
-  xếp hơn solver nền một bộ. SA làm dải ngắn đi 1,8–2,9% nhưng vẫn dài hơn tấm vải 2,5–13%:
-  `set_000450` 6889 → 6767 mm, `set_000000` 6338 → 6152, `set_000700` 6466 → 6286, `set_000250` 6308 → 6191.
-  Mỗi lần xếp thử bằng Python mất ~1 giây, nên SA chỉ thử được 41–84 cách xếp, không thêm được bộ nào.
-- **Chọn chiến lược thích nghi** (giai đoạn 3, ML), tức chọn cỡ khối cho từng bộ đề (`scripts/block_choice.py`,
-  509 lượt pha 1 trong log cũ của 20 bộ đề). Kết quả là khối tốt nhất ngắn đi bao nhiêu so với hiện tại:
-  - biết trước cỡ tốt nhất và dồn cả 5 luồng vào đó: chỉ ngắn hơn 0,18%;
-  - mô hình học (đoán từng bộ đề từ 19 bộ còn lại): −0,03% và −0,06%, một cách còn dài hơn 0,23%.
+\- **Giai đoạn 1** (Bottom-Left, kiểm tra va chạm, kiểm tra hợp lệ) đã có trong `nest/blf.py` (solver nền) và
+`nest/checker.py`.\
+\- **BLF và multi-start** đã có: solver nền thử lại với thứ tự xáo trộn, pha 1 chạy 5 lượt sparrow song song. Local
+search chính là sparrow (guided local search có trọng số).\
+\- **Simulated Annealing trên thứ tự mảnh** (`scripts/try_sa_order.py`, 60 giây, giải mã bằng Bottom-Left): mục tiêu là
+xếp hơn solver nền một bộ. SA làm dải ngắn đi 1,8-2,9% nhưng vẫn dài hơn tấm vải 2,5-13%:
+`set_000450` 6889 → 6767 mm, `set_000000` 6338 → 6152, `set_000700` 6466 → 6286, `set_000250` 6308 → 6191.
+Mỗi lần xếp thử bằng Python mất ~1 giây, nên SA chỉ thử được 41-84 cách xếp, không thêm được bộ nào.\
+\- **Chọn chiến lược thích nghi** (giai đoạn 3, ML), tức chọn cỡ khối cho từng bộ đề (`scripts/block_choice.py`,
+509 lượt pha 1 trong log cũ của 20 bộ đề). Kết quả là khối tốt nhất ngắn đi bao nhiêu so với hiện tại:\
+&nbsp;&nbsp;&nbsp;&nbsp;\- biết trước cỡ tốt nhất và dồn cả 5 luồng vào đó: chỉ ngắn hơn 0,18%;\
+&nbsp;&nbsp;&nbsp;&nbsp;\- mô hình học (đoán từng bộ đề từ 19 bộ còn lại): -0,03% và -0,06%, một cách còn dài hơn 0,23%.
   
-  Nhiễu seed của một lượt là ~0,38%; muốn thêm 1 bộ ở các bộ đề sát ngưỡng cần ngắn hơn ~0,5–1%. Nên giữ cách
+  Nhiễu seed của một lượt là ~0,38%; muốn thêm 1 bộ ở các bộ đề sát ngưỡng cần ngắn hơn ~0,5-1%. Nên giữ cách
   hiện tại: một lượt cho mỗi cỡ khối.
 
 #### Ablation: Model 1, 2, 3
@@ -445,14 +445,14 @@ Dải n+1 bộ vẫn dư 12–42 mm (`set_000700` 12 mm, `set_000350` 33 mm, `se
 Code ở `note/` và `scripts/ablation.py`. Làm đủ 3 giai đoạn của NOTE trên một máy xếp mới (numba,
 không dùng sparrow), rồi so 3 model trên 20 bộ đo, cùng 110 giây/bộ; mọi đáp án đều qua checker.
 
-- **Model 1** (giai đoạn 1): Bottom-Left, mảnh xếp theo diện tích giảm dần, 4 góc xoay, không lấp lỗ.
-- **Model 2** (giai đoạn 2): Bottom-Left-Fill (lấp cả lỗ giữa các mảnh) với điểm Best-Fit = X + bề rộng mảnh +
-  β·khe hở trung bình bên trái. Multi-start 10 chiến lược (thứ tự mảnh × cách chấm) song song, rồi Simulated Annealing
-  trên thứ tự mảnh + góc xoay từng mảnh để xếp n+1 bộ; 25% thời gian cuối là local search (không nhận bước tệ hơn).
-- **Model 3** (giai đoạn 3): Model 2 + 2 mô hình XGBoost học trên 120 bộ train khác (không trùng 20 bộ đo):
-  - chấm vị trí ứng viên (25 470 mẫu; nhãn = độ dài dải khi đặt mảnh ở đó rồi xếp nốt bằng Best-Fit). Dùng riêng thì
-    xếp kém Best-Fit 3,1%, cộng thêm vào điểm Best-Fit thì tốt hơn 0,9% (20 bộ train chưa thấy), nên Model 3 dùng cách cộng;
-  - chọn chiến lược theo đặc trưng bộ đề (1 200 mẫu): chỉ thử 6 chiến lược được xếp hạng cao nhất.
+\- **Model 1** (giai đoạn 1): Bottom-Left, mảnh xếp theo diện tích giảm dần, 4 góc xoay, không lấp lỗ.\
+\- **Model 2** (giai đoạn 2): Bottom-Left-Fill (lấp cả lỗ giữa các mảnh) với điểm Best-Fit = X + bề rộng mảnh +
+β × khe hở trung bình bên trái. Multi-start 10 chiến lược (thứ tự mảnh × cách chấm) song song, rồi Simulated Annealing
+trên thứ tự mảnh + góc xoay từng mảnh để xếp n+1 bộ; 25% thời gian cuối là local search (không nhận bước tệ hơn).\
+\- **Model 3** (giai đoạn 3): Model 2 + 2 mô hình XGBoost học trên 120 bộ train khác (không trùng 20 bộ đo):\
+&nbsp;&nbsp;&nbsp;&nbsp;\- chấm vị trí ứng viên (25 470 mẫu; nhãn = độ dài dải khi đặt mảnh ở đó rồi xếp nốt bằng Best-Fit). Dùng riêng thì
+xếp kém Best-Fit 3,1%, cộng thêm vào điểm Best-Fit thì tốt hơn 0,9% (20 bộ train chưa thấy), nên Model 3 dùng cách cộng;\
+&nbsp;&nbsp;&nbsp;&nbsp;\- chọn chiến lược theo đặc trưng bộ đề (1 200 mẫu): chỉ thử 6 chiến lược được xếp hạng cao nhất.
 
 | Model | Tổng n | Vải thừa (m²) | % dùng vải TB | Thời gian/bộ | Hợp lệ |
 |---|---|---|---|---|---|
@@ -461,13 +461,13 @@ không dùng sparrow), rồi so 3 model trên 20 bộ đo, cùng 110 giây/bộ;
 | Model 3: Model 2 + XGBoost | 382 | 37,63 | 79,1% | 109 s | 20/20 |
 | v8 (sparrow + khối) | **393** | **32,62** | **81,9%** | 105 s | 20/20 |
 
-- Giai đoạn 2 mang lại gần hết: +65 bộ so với Model 1, hơn ở cả 20 bộ đề. Chủ yếu nhờ lấp lỗ và Best-Fit; SA chỉ thêm được
-  bộ ở 6/20 bộ đề.
-- ML: Model 3 hơn Model 2 đúng **1 bộ** (`set_000600` 30 → 31), bằng ở 19 bộ còn lại. Chiến lược có ML cho đáp án tốt nhất ở
-  9/20 bộ đề, nhưng chỉ ở 1 bộ đề nó thêm được trọn 1 bộ. 1 bộ vẫn nằm trong mức may rủi của SA, nên đây là bằng chứng yếu; bằng chứng
-  rõ hơn là phép đo trên bộ train chưa thấy ở trên (+0,9% độ dài dải).
-- Model 3 vẫn kém v8 11 bộ: xếp tham lam theo luật, dù có học, không nén chặt bằng sparrow (tối ưu liên tục,
-  xoay tự do). Solver chính vẫn là v8.
+\- Giai đoạn 2 mang lại gần hết: +65 bộ so với Model 1, hơn ở cả 20 bộ đề. Chủ yếu nhờ lấp lỗ và Best-Fit; SA chỉ thêm được
+bộ ở 6/20 bộ đề.\
+\- ML: Model 3 hơn Model 2 đúng **1 bộ** (`set_000600` 30 → 31), bằng ở 19 bộ còn lại. Chiến lược có ML cho đáp án tốt nhất ở
+9/20 bộ đề, nhưng chỉ ở 1 bộ đề nó thêm được trọn 1 bộ. 1 bộ vẫn nằm trong mức may rủi của SA, nên đây là bằng chứng yếu; bằng chứng
+rõ hơn là phép đo trên bộ train chưa thấy ở trên (+0,9% độ dài dải).\
+\- Model 3 vẫn kém v8 11 bộ: xếp tham lam theo luật, dù có học, không nén chặt bằng sparrow (tối ưu liên tục,
+xoay tự do). Solver chính vẫn là v8.
 
 ### Trần: cho v8 chạy lâu gấp 10 lần
 
@@ -486,5 +486,5 @@ của khối ngắn nhất (tính theo mỗi bộ), so với trung bình 2 lần
 
 Gấp 10 lần thời gian chỉ làm khối dày thêm ~1,2%, và phần lớn đến từ pha 1 (một lượt sparrow ~490 s thay vì ~45 s): ở
 mốc 550 s đã có ~4/5 phần tăng, 550 s sau chỉ thêm ~0,2%. Tính ra mỗi lần gấp đôi thời gian được ~0,35%, nên bản SIMD (nhanh
-1,6–2 lần) chỉ lợi ~0,3%, chìm trong may rủi ±1 bộ. Nếu cả 20 bộ đều dày thêm 1,2% thì tổng là **399 bộ (~83,7%)**: đây
+1,6-2 lần) chỉ lợi ~0,3%, chìm trong may rủi ±1 bộ. Nếu cả 20 bộ đều dày thêm 1,2% thì tổng là **399 bộ (~83,7%)**: đây
 là trần của cách làm hiện tại kể cả khi máy nhanh gấp 10 lần; muốn hơn phải có cách xếp mới, không phải chỉ chạy lâu hơn.
