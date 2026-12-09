@@ -57,12 +57,13 @@ def main():
     ap.add_argument("--configs", nargs="+", default=["5x4@60", "10x2@60", "10x2@60d", "5x4@30", "5x4@120"])
     ap.add_argument("--time", type=int, default=45)
     ap.add_argument("--tag", default="tune_blocks")
+    ap.add_argument("--inputs", default=os.path.join(ROOT, "dataset", "train"), help="folder of the --sets files")
     a = ap.parse_args()
     outdir = os.path.join(ROOT, "out", a.tag)
     os.makedirs(outdir, exist_ok=True)
     rows = []
     for name in a.sets:
-        inst = load_instance(os.path.join(ROOT, "dataset", "train", name + ".json"))
+        inst = load_instance(os.path.join(a.inputs, name + ".json"))
         for cfg in a.configs:
             n, frac, valid, sizes = run_config(inst, cfg, a.time, seed=31)
             rows.append({"set": name, "config": cfg, "n": n, "fractional_sets": round(frac, 3),
