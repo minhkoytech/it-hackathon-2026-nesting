@@ -323,16 +323,9 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         say(f"[{clock():5.1f}s] pha 1: xếp khối m = {runs} bộ song song ({inst.pieces_per_set} mảnh/bộ)")
 
         # the greedy floor runs on the main thread while sparrow packs the blocks
-        def on_blf_solution(sol, n):
-            if n > best["n"]:
-                best["sol"], best["n"] = sol, n
-                if on_solution is not None:
-                    on_solution(best["sol"], best["n"])
-            elif n == 0 and best["n"] == 0 and on_solution is not None:
-                on_solution(sol, 0)
-
+        # the live view only shows the floor's progress; best takes it after the checker below
         base_sol, _ = blf.solve(inst, time_limit=baseline_seconds, angles=[k * math.pi / 2 for k in range(4)],
-                                on_place=on_place, on_solution=on_blf_solution)
+                                on_place=on_place, on_solution=on_solution)
         base_res = check(inst, base_sol)
         if base_res["valid"] and base_res["n"] > best["n"]:
             best["sol"], best["n"] = base_sol, base_res["n"]
@@ -344,7 +337,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
 
         while running and time.time() < hard_stop:
             time.sleep(POLL)
-            if reap():
+            if reap() and on_solution is not None:   # early line-ups only for the live view
                 combine("pha 1")
         combine("pha 1")
 
