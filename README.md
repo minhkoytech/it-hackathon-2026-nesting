@@ -75,6 +75,9 @@ python -m pip install numba xgboost   # chỉ cần cho note/ (3 model theo NOTE
 git clone https://github.com/miqua2308/ITHackathon.git dataset
 ```
 
+Bộ train (1000 tệp) **không nằm trong repo này**, nên `git pull` hay `git clone` không mang nó về: mỗi máy chạy lệnh cuối ở trên
+một lần. Web demo tự tải giúp khi khởi động nếu máy chưa có (cần git và mạng).
+
 Động cơ sparrow (cần Rust). Trên Windows dùng bộ công cụ GNU; `dlltool` lấy từ llvm-tools của Rust:
 
 ```
@@ -147,6 +150,9 @@ python -m note.ml train                                   # huấn luyện lại
 ```
 python web/server.py --port 8000
 ```
+
+Lần chạy đầu trên máy chưa có bộ train, server tự tải nó vào `dataset/`. Nếu không tải được (không có mạng hoặc git), trang
+vẫn mở, ghi rõ là thiếu dữ liệu và kèm lệnh để tự tải.
 
 Mở http://127.0.0.1:8000 rồi:
 
