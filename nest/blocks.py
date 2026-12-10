@@ -308,15 +308,19 @@ class Lineups:
         extra = f", {turned} khối xoay 180°" if turned else ""
         return f"{' + '.join(parts)}; trượt mép lấy lại {self.recovered(seq):.1f} mm{extra}"
 
-    def assemble(self, inst, seq):
-        """Places the line-up from x = 0 (set ids numbered block by block)."""
+    def length(self, seq, spread=0.0):
+        """Right end of the line-up with `spread` mm more at every seam."""
+        return (sum(self.states[t].w for t in seq) + (len(seq) - 1) * (self.gap + spread) - self.recovered(seq))
+
+    def assemble(self, inst, seq, spread=0.0):
+        """Places the line-up from x = 0 (set ids numbered block by block), with `spread` mm more at every seam."""
         placements = []
         x0, set_base = 0.0, 0
         for i, t in enumerate(seq):
             st = self.states[t]
             if i:
                 prev = seq[i - 1]
-                x0 += self.states[prev].w + self.gap - self.slide[prev][t]
+                x0 += self.states[prev].w + self.gap - self.slide[prev][t] + spread
             per_type = defaultdict(list)
             for ti, kind, g in st.items:
                 if kind == "v":

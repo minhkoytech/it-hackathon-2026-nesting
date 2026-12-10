@@ -1,6 +1,6 @@
 """Solvers that drive sparrow.
 
-solve()        v8, block packing (see nest/blocks.py) aimed at one more set.
+solve()        v9, block packing (see nest/blocks.py) aimed at one more set.
 solve_strip()  v5, whole-fabric racing scheduler with two kinds of warm start:
 
 1. A short greedy pass (blf) sets a floor: the answer is never worse.
@@ -244,15 +244,20 @@ def solve_strip(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=Non
     return best["sol"], best["n"]
 
 
-BLOCK_PHASE_SHARE = 0.45   # share of the sparrow time for the first round of blocks
+BLOCK_PHASE_SHARE = 0.45   # share of the sparrow time for the first round of blocks, when phase B squeezes blocks
+WHOLE_SHARE = 0.35         # share of the sparrow time for phase B when it squeezes the whole strip
 PHASE_B_CHUNK = 20         # s per phase-B run; the next run restarts from the best block (tuned: 16-20 >= 50)
 MIN_SLOTS = 3              # parallel sparrow runs on any machine: fewer threads each before fewer block sizes
+SEAM_SPREAD = 0.3          # mm more at every seam of a whole-strip warm start: sparrow's shapes are slightly inflated
+WHOLE_MAX_PIECES = 1200    # bigger strips take too much memory and time per step; phase B squeezes blocks instead
+WHOLE_STOP_SECONDS = 2     # whole-strip runs watch the clock, but end with a merge and writing the answer
+PROMPT_STOP_SECONDS = 1    # OVERSHOOT_SECONDS for a sparrow that watches the clock (the one with windows)
 
 
 def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
           baseline_seconds=BASELINE_SECONDS, workers_each=WORKERS_EACH, trace=None,
           on_place=None, on_solution=None):
-    """v8, block packing aimed at one more set. Returns (solution, n); time_limit is the wall-clock budget.
+    """v9, block packing aimed at one more set. Returns (solution, n); time_limit is the wall-clock budget.
 
     1. greedy floor (blf), on the main thread while phase A runs;
     2. phase A: one sparrow run per block size m (m sets in the shortest strip), in parallel; spare slots
@@ -260,10 +265,13 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
        knapsack over block sizes in which neighbouring blocks slide together until their pieces are
        SEAM_CLEAR apart, and a block may be turned 180 degrees for a better seam (blocks.Lineups);
     3. phase B aims at n + 1 sets: the shortest mix of blocks for n + 1 sets overshoots the fabric by
-       some mm, so every block size in that mix needs the same relative squeeze. All slots run ~20 s
-       sparrow runs on those sizes (most used first), each warm-started from the best block so far with
-       a new seed and that target width; after every run the mix and the targets are recomputed. When no
-       mix of the sizes packed so far holds n + 1 sets (few slots, so few sizes), more sizes are packed.
+       some mm. That whole strip goes back to sparrow, which squeezes it in several windows at once and
+       adds up their gains (our patch), until it fits the fabric; then the same for the next count.
+    Where that is not possible (a sparrow built from an older patch, or very many pieces), phase B starts
+    earlier and squeezes single blocks: every block size in that mix needs the same relative squeeze. All
+    slots run ~20 s sparrow runs on those sizes (most used first), each warm-started from the best block so
+    far with a new seed and that target width; after every run the mix and the targets are recomputed. When
+    no mix of the sizes packed so far holds n + 1 sets (few slots, so few sizes), more sizes are packed.
     """
     from . import blf
     from . import blocks as bk
@@ -286,9 +294,13 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     running = {}      # SparrowJob -> m
     broken = []       # why sparrow could not start, if it could not
     launched = [0]    # sparrow runs started
+    windows = sb.supports_windows()                              # our newest sparrow patch?
+    overshoot = PROMPT_STOP_SECONDS if windows else OVERSHOOT_SECONDS
+    try_whole = windows and cap * inst.pieces_per_set <= WHOLE_MAX_PIECES
+    whole = {}        # set count -> length its whole strip was squeezed to
 
     def start(m, until, warm=None, target=None):
-        secs = int(until - time.time()) - OVERSHOOT_SECONDS
+        secs = int(until - time.time()) - overshoot
         if secs < MIN_JOB_SECONDS:
             return False
         ext = sb.to_ext(inst, m, sep, name=f"b{m}")
@@ -302,14 +314,22 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         return True
 
     def chunk_end(chunks=1):
-        end = time.time() + chunks * PHASE_B_CHUNK + OVERSHOOT_SECONDS
-        return deadline if deadline - end < MIN_JOB_SECONDS + OVERSHOOT_SECONDS else end
+        end = time.time() + chunks * PHASE_B_CHUNK + overshoot
+        return deadline if deadline - end < MIN_JOB_SECONDS + overshoot else end
 
     def widths():
         return {m: w for m, (w, _) in block.items()}
 
     def lineups():
         return bk.Lineups([st for m in sorted(shapes) for st in shapes[m]], inst.L, sep)
+
+    def accept(cand, n, src):
+        best["sol"], best["n"], best["src"] = cand, n, src
+        if on_place is not None:
+            for placement in cand["placements"]:
+                on_place(placement, [])
+        if on_solution is not None:
+            on_solution(best["sol"], best["n"])
 
     def combine(stage):
         lu = lineups()
@@ -328,12 +348,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
             say(f"[{clock():5.1f}s] {stage}: ghép không trượt {bk.describe(counts, ws)} = {n} bộ, "
                 f"checker {'hợp lệ' if res['valid'] else 'LỖI'}")
         if res["valid"] and res["n"] > best["n"]:
-            best["sol"], best["n"], best["src"] = cand, res["n"], "khối"
-            if on_place is not None:
-                for placement in cand["placements"]:
-                    on_place(placement, [])
-            if on_solution is not None:
-                on_solution(best["sol"], best["n"])
+            accept(cand, res["n"], "khối")
 
     def reap():
         """Collects finished runs; True if any block got shorter."""
@@ -366,8 +381,46 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         if started:
             say(f"[{clock():5.1f}s] pha 2: các cỡ khối đã có không ghép được {goal} bộ; xếp thêm khối m = {started}")
 
+    def squeeze_whole():
+        """Phase B on the whole strip: the shortest line-up of best + 1 sets, squeezed by all threads in parallel
+        windows until it fits the fabric or the time is up. Returns False if that is not possible."""
+        goal = best["n"] + 1
+        if goal > cap or goal in whole:
+            return False
+        lu = lineups()
+        over, seq = lu.plan(goal)
+        secs = int(deadline - time.time() - WHOLE_STOP_SECONDS)
+        if not seq or secs < MIN_JOB_SECONDS:
+            return False
+        whole[goal] = inst.L + over
+        warm = sb.to_sparrow_solution(inst, lu.assemble(inst, seq, SEAM_SPREAD), extra_sets=0)
+        warm["strip_width"] = lu.length(seq, SEAM_SPREAD)
+        say(f"[{clock():5.1f}s] pha 2: {goal} bộ = {lu.describe(seq)}, dư {over:.1f} mm; "
+            f"nén cả dải bằng {slots} vùng song song, {secs} giây")
+        job = sb.SparrowJob(sb.to_ext(inst, goal, sep, name="whole"), secs, workers_each, next(seeds), warm,
+                            inst.L - TARGET_SLACK, windows=slots)
+        running[job] = goal
+        while not job.done() and time.time() < hard_stop:
+            time.sleep(POLL)
+        del running[job]
+        if not job.done():
+            job.kill()
+            return True
+        sol = job.result()
+        if sol is None:
+            say(f"[{clock():5.1f}s] pha 2: sparrow không trả về dải nào")
+            return True
+        whole[goal] = sol["strip_width"]
+        cand, _ = sb.from_ext(inst, sol, goal)
+        res = check(inst, cand)
+        say(f"[{clock():5.1f}s] pha 2: dải {goal} bộ còn dư {whole[goal] - inst.L:.1f} mm -> {res['n']} bộ, "
+            f"checker {'hợp lệ' if res['valid'] else 'LỖI'}")
+        if res["valid"] and res["n"] > best["n"]:
+            accept(cand, res["n"], "cả dải")
+        return True
+
     def refill():
-        """Phase B: fills free slots with runs aimed at best + 1 sets."""
+        """Phase B on single blocks: fills free slots with runs aimed at best + 1 sets."""
         goal = best["n"] + 1
         if goal > cap or not block:
             return
@@ -396,7 +449,8 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     try:
         # phase A: one block size per slot
         runs = bk.phase_a_runs(inst, slots, cap)
-        phase_a_end = time.time() + BLOCK_PHASE_SHARE * (deadline - time.time())
+        share = 1 - WHOLE_SHARE if try_whole else BLOCK_PHASE_SHARE
+        phase_a_end = time.time() + share * (deadline - time.time())
         for m in runs:
             start(m, phase_a_end)
         say(f"[{clock():5.1f}s] pha 1: xếp khối m = {runs} bộ song song ({inst.pieces_per_set} mảnh/bộ)")
@@ -430,7 +484,10 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
                 if on_solution is not None:
                     on_solution(best["sol"], best["n"])
 
-        # phase B: aim at one more set, re-planning after every run
+        # phase B: aim at one more set, squeezing its whole strip; then the same for the next count, ...
+        while try_whole and block and squeeze_whole():
+            pass
+        # ... or, where that is not possible, single blocks, re-planning after every run
         refill()
         while running and time.time() < hard_stop:
             time.sleep(POLL)
@@ -441,8 +498,9 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     finally:
         for job in list(running):
             job.kill()
-    frac = lineups().fractional() if shapes else 0.0
-    say(f"[{clock():5.1f}s] kết quả: {best['n']} bộ (từ {best['src']}); số bộ lẻ của các khối: {frac:.3f}")
+    # how many sets of this density fit: smoother than the whole number for comparing settings
+    frac = max([lineups().fractional() if shapes else 0.0] + [inst.L * n / w for n, w in whole.items()])
+    say(f"[{clock():5.1f}s] kết quả: {best['n']} bộ (từ {best['src']}); số bộ lẻ: {frac:.3f}")
     return best["sol"], best["n"]
 
 

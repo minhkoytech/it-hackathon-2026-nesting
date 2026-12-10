@@ -61,14 +61,30 @@ def to_ext(inst, n, separation, name="inst", rotation="continuous"):
     return {"name": name, "min_item_separation": separation, "strip_height": inst.W, "items": items}
 
 
+_windows_support = {}       # binary -> does it know --windows?
+
+
+def supports_windows(exe=None):
+    """True if the sparrow binary has our parallel windows (binaries built from an older patch do not)."""
+    exe = exe or SPARROW_EXE
+    if exe not in _windows_support:
+        try:
+            out = subprocess.run([exe, "--help"], capture_output=True, timeout=10).stdout
+            _windows_support[exe] = b"--windows" in out
+        except (OSError, subprocess.TimeoutExpired):
+            _windows_support[exe] = False
+    return _windows_support[exe]
+
+
 class SparrowJob:
     """One sparrow process in its own scratch folder; can be polled and killed.
 
     target: stop as soon as a feasible strip of at most this width is found (needs our patched sparrow).
+    windows: compress the warm start in this many windows at once, `workers` threads each (patched sparrow).
     """
 
     def __init__(self, ext, seconds, workers=None, seed=0, warm=None, target=None, exe=None,
-                 explore=None, extra=()):
+                 explore=None, extra=(), windows=None):
         exe = exe or SPARROW_EXE          # read at call time, so scripts can switch binaries
         self.name = ext["name"]
         self.started = time.time()
@@ -91,6 +107,8 @@ class SparrowJob:
             cmd += ["--workers", str(workers)]
         if target is not None:
             cmd += ["--target-width", f"{target:.3f}"]
+        if windows:
+            cmd += ["--windows", str(windows)]
         try:
             self.proc = subprocess.Popen(cmd, cwd=self.work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:                  # binary missing or not runnable here: leave no scratch folder behind
