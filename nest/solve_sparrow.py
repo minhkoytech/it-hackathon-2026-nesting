@@ -60,10 +60,10 @@ def kill_tree(proc):
     proc.wait()
 
 
-def fallback(inst, until, threads, log):
+def fallback(inst, until, threads, log, on_place=None, on_solution=None):
     """Packing without sparrow until `until` (wall clock): the NOTE Model 2 in its own process, killed at
     `until` because its multi-start step does not watch the clock; when Model 2 cannot run (numba missing),
-    the greedy floor with 8 angles. Returns an unchecked solution, or None."""
+    the greedy floor with 8 angles (shown live through the callbacks). Returns an unchecked solution, or None."""
     from . import blf
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with tempfile.TemporaryDirectory() as d:
@@ -93,7 +93,8 @@ def fallback(inst, until, threads, log):
     if secs < 2:
         return None
     log(f"  chạy solver nền {secs:.0f} giây, 8 góc xoay")
-    return blf.solve(inst, time_limit=secs, angles=[k * math.pi / 4 for k in range(8)])[0]
+    return blf.solve(inst, time_limit=secs, angles=[k * math.pi / 4 for k in range(8)],
+                     on_place=on_place, on_solution=on_solution)[0]
 
 
 def threads_available():
@@ -422,7 +423,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         if not block and (broken or launched[0]):   # sparrow missing, or every run crashed
             why = f"không chạy được sparrow ({broken[0]})" if broken else "sparrow không trả về khối nào"
             say(f"[{clock():5.1f}s] {why}; dùng solver dự phòng")
-            sol = fallback(inst, deadline, threads, say)
+            sol = fallback(inst, deadline, threads, say, on_place, on_solution)
             res = check(inst, sol) if sol else None
             if res is not None and res["valid"] and res["n"] > best["n"]:
                 best["sol"], best["n"], best["src"] = sol, res["n"], "solver dự phòng"

@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
-from nest import blf, solve_sparrow, sparrow_bridge      # noqa: E402
+from nest import solve_sparrow, sparrow_bridge           # noqa: E402
 from nest.checker import check                           # noqa: E402
 from nest.geometry import instance_from_dict             # noqa: E402
 from nest.site_format import to_site                     # noqa: E402
@@ -155,14 +155,8 @@ def run_job(job_id, inst, engine, seconds):
             })
 
         try:
-            if not sparrow_available():
-                log("Sparrow chưa build: dùng chiến lược mạnh dự phòng, 8 góc xoay")
-                angles = [k * math.pi / 4 for k in range(8)]
-                sol, _ = blf.solve(inst, time_limit=seconds, angles=angles,
-                                   start_ratio=0.72, on_place=on_place, on_solution=on_solution)
-            else:
-                sol, _ = solve_sparrow.solve(inst, seconds, log=log,
-                                             on_place=on_place, on_solution=on_solution)
+            # without sparrow this falls back to Model 2, then to the greedy solver (see solve_sparrow.fallback)
+            sol, _ = solve_sparrow.solve(inst, seconds, log=log, on_place=on_place, on_solution=on_solution)
             sol = drop_until_valid(inst, sol)
             elapsed = time.time() - job["started"]
             job["result"] = {"solution": sol, "stats": result_stats(inst, sol, elapsed, engine)}

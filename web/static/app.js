@@ -1039,7 +1039,7 @@ async function init() {
   const ok = state.info.sparrow;
   $("engineStatus").innerHTML = `<span class="dot ${ok ? "ok" : "off"}"></span>Thuật toán mạnh: ${ok ? "sẵn sàng" : "chưa build sparrow"}`;
   if (!ok) {
-    $("strongEngine").title = "Sparrow chưa build; STRONG MODE sẽ dùng fallback 8 góc";
+    $("strongEngine").title = "Sparrow chưa build: dùng Model 2 (cần numba), hoặc solver nền nếu thiếu numba; thường ít bộ hơn";
   }
   $("solveBtn").addEventListener("click", solve);
   $("dlLog").addEventListener("click", () => {
