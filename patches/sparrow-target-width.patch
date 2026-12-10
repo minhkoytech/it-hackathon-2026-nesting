@@ -1,8 +1,8 @@
 diff --git a/cli/src/args.rs b/cli/src/args.rs
-index 60ae266..cfb099a 100644
+index 60ae266..4d52b91 100644
 --- a/cli/src/args.rs
 +++ b/cli/src/args.rs
-@@ -31,6 +31,18 @@ pub struct MainCli {
+@@ -31,6 +31,34 @@ pub struct MainCli {
      /// Number of worker threads used by the separator
      #[arg(long)]
      pub workers: Option<NonZeroUsize>,
@@ -18,10 +18,26 @@ index 60ae266..cfb099a 100644
 +    /// Narrow concavities (relative width and area) up to this ratio are closed; 0 disables it
 +    #[arg(long, help = "Close concavities narrower than this ratio (default 0.01); 0 keeps all concavities")]
 +    pub concavity_cutoff: Option<f32>,
++
++    /// Compression phase: first and last relative shrink step
++    #[arg(long, num_args = 2, value_names = ["FIRST", "LAST"], help = "Compression shrink steps (default 0.0005 0.00001)")]
++    pub shrink_range: Option<Vec<f32>>,
++
++    /// Compression phase: give up on a step after this many strikes of this many iterations without progress
++    #[arg(long, num_args = 2, value_names = ["STRIKES", "ITERATIONS"], help = "Compression effort per step (default 5 100)")]
++    pub patience: Option<Vec<usize>>,
++
++    /// Warm starts only: compress the strip in this many windows at once (--workers threads each)
++    #[arg(long, help = "Warm starts: compress the strip in N parallel windows, --workers threads each")]
++    pub windows: Option<NonZeroUsize>,
++
++    /// Seconds per round of the parallel windows
++    #[arg(long, default_value_t = 3.0, help = "Seconds between two merges of the parallel windows")]
++    pub window_round: f32,
  }
  
  impl MainCli {
-@@ -45,5 +57,17 @@ impl MainCli {
+@@ -45,5 +73,35 @@ impl MainCli {
              config.expl_cfg.separator_config.n_workers = workers.get();
              config.cmpr_cfg.separator_config.n_workers = workers.get();
          }
@@ -37,10 +53,28 @@ index 60ae266..cfb099a 100644
 +            warn!("[MAIN] overriding narrow concavity cutoff: {c}");
 +            config.narrow_concavity_cutoff_ratio = if c > 0.0 { Some((c, c)) } else { None };
 +        }
++        if let Some(r) = &self.shrink_range {
++            warn!("[MAIN] overriding compression shrink range: {} to {}", r[0], r[1]);
++            config.cmpr_cfg.shrink_range = (r[0], r[1]);
++        }
++        if let Some(n) = self.windows {
++            warn!("[MAIN] compressing in {n} parallel windows, rounds of {}s", self.window_round);
++            config.cmpr_cfg.windows = Some(sparrow::optimizer::windows::WindowConfig {
++                n_windows: n.get(),
++                round_time: std::time::Duration::from_secs_f32(self.window_round),
++            });
++            config.cmpr_cfg.separator_config.strike_limit = 1;
++            config.cmpr_cfg.separator_config.iter_no_imprv_limit = 10;
++        }
++        if let Some(p) = &self.patience {
++            warn!("[MAIN] overriding compression patience: {} strikes of {} iterations", p[0], p[1]);
++            config.cmpr_cfg.separator_config.strike_limit = p[0];
++            config.cmpr_cfg.separator_config.iter_no_imprv_limit = p[1];
++        }
      }
  }
 diff --git a/src/config.rs b/src/config.rs
-index 98c1cfb..82c40c5 100644
+index 98c1cfb..749e67f 100644
 --- a/src/config.rs
 +++ b/src/config.rs
 @@ -2,8 +2,24 @@ use crate::optimizer::separator::SeparatorConfig;
@@ -68,6 +102,23 @@ index 98c1cfb..82c40c5 100644
  #[derive(Debug, Clone, Copy)]
  pub struct SparrowConfig {
      pub rng_seed: Option<usize>,
+@@ -38,6 +54,8 @@ pub struct CompressionConfig {
+     pub time_limit: Duration,
+     pub shrink_decay: ShrinkDecayStrategy,
+     pub separator_config: SeparatorConfig,
++    /// Compress a warm start in parallel windows instead of exploring and compressing it as a whole
++    pub windows: Option<crate::optimizer::windows::WindowConfig>,
+ }
+ 
+ #[derive(Debug, Clone, Copy)]
+@@ -72,6 +90,7 @@ pub const DEFAULT_SPARROW_CONFIG: SparrowConfig = SparrowConfig {
+         shrink_range: (0.0005, 0.00001),
+         time_limit: Duration::from_secs(60),
+         shrink_decay: ShrinkDecayStrategy::TimeBased,
++        windows: None,
+         separator_config: SeparatorConfig {
+             iter_no_imprv_limit: 100,
+             strike_limit: 5,
 diff --git a/src/optimizer/compress.rs b/src/optimizer/compress.rs
 index 65d4894..6b4885a 100644
 --- a/src/optimizer/compress.rs
@@ -98,11 +149,48 @@ index fab6e2e..10f50ad 100644
              // Shrink the strip width and clear the infeasible solution pool
              let next_width = current_width * (1.0 - config.shrink_step);
              if next_width < width_lower_bound || next_width >= current_width {
+diff --git a/src/optimizer/lbf.rs b/src/optimizer/lbf.rs
+index bb81d6f..29515da 100644
+--- a/src/optimizer/lbf.rs
++++ b/src/optimizer/lbf.rs
+@@ -106,7 +106,7 @@ impl LBFBuilder {
+         let item = self.instance.item(item_idx);
+         let evaluator = LBFEvaluator::new(layout, item);
+ 
+-        let (best_sample, _) = search_placement(layout, item, None, evaluator, self.sample_config, &mut self.rng);
++        let (best_sample, _) = search_placement(layout, item, None, evaluator, self.sample_config, None, &mut self.rng);
+ 
+         match best_sample {
+             Some((d_transf, SampleEval::Clear { .. })) => {
 diff --git a/src/optimizer/mod.rs b/src/optimizer/mod.rs
-index 4fb66f0..fb01f98 100644
+index 4fb66f0..7444850 100644
 --- a/src/optimizer/mod.rs
 +++ b/src/optimizer/mod.rs
-@@ -62,6 +62,10 @@ pub fn optimize(
+@@ -21,6 +21,7 @@ pub mod separator;
+ mod worker;
+ pub mod explore;
+ pub mod compress;
++pub mod windows;
+ 
+ /// Algorithm 11 from https://doi.org/10.48550/arXiv.2509.13329
+ ///
+@@ -51,6 +52,15 @@ pub fn optimize(
+         }
+     };
+ 
++    // A warm start can also go straight to the compression in parallel windows
++    if let Some(win_config) = &cmpr_config.windows && initial_solution.is_some() {
++        sol_listener.report_phase(OptimizationPhase::Compression);
++        terminator.new_timeout(expl_config.time_limit + cmpr_config.time_limit);
++        let sol = windows::windowed_compression_phase(start_prob, next_rng(), sol_listener, terminator, cmpr_config, win_config);
++        sol_listener.report(ReportType::Final, &sol);
++        return Ok(sol);
++    }
++
+     // Begin by executing the exploration phase
+     sol_listener.report_phase(OptimizationPhase::Exploration);
+     terminator.new_timeout(expl_config.time_limit);
+@@ -62,6 +72,10 @@ pub fn optimize(
          expl_config,
      );
      let final_explore_sol = solutions.into_iter().last().unwrap();
@@ -113,3 +201,400 @@ index 4fb66f0..fb01f98 100644
  
      // Start the compression phase from the final solution from the exploration phase
      sol_listener.report_phase(OptimizationPhase::Compression);
+diff --git a/src/optimizer/separator.rs b/src/optimizer/separator.rs
+index 5f1121a..5c0967e 100644
+--- a/src/optimizer/separator.rs
++++ b/src/optimizer/separator.rs
+@@ -1,3 +1,4 @@
++use crate::optimizer::windows::Window;
+ use crate::optimizer::worker::{SepStats, SeparatorWorker};
+ use crate::optimizer::Terminator;
+ use crate::quantify::tracker::{CTSnapshot, CollisionTracker};
+@@ -35,6 +36,8 @@ pub struct Separator {
+     pub workers: Vec<SeparatorWorker>,
+     pub config: SeparatorConfig,
+     pub thread_pool: Option<ThreadPool>,
++    /// If set, only items inside this window may move
++    pub window: Option<Window>,
+ }
+ 
+ impl Separator {
+@@ -46,6 +49,7 @@ impl Separator {
+                 ct: ct.clone(),
+                 rng: Xoshiro256PlusPlus::seed_from_u64(rng.random()),
+                 sample_config: config.sample_config,
++                window: None,
+             }).collect();
+ 
+         let pool = if cfg!(target_arch = "wasm32") {
+@@ -64,9 +68,15 @@ impl Separator {
+             workers,
+             config,
+             thread_pool: pool,
++            window: None,
+         }
+     }
+ 
++    pub fn set_window(&mut self, window: Option<Window>) {
++        self.window = window;
++        self.workers.iter_mut().for_each(|w| w.window = window);
++    }
++
+     /// Algorithm 9 from https://doi.org/10.48550/arXiv.2509.13329
+     pub fn separate(&mut self, term: &impl Terminator, sol_listener: &mut impl SolutionListener) -> (SPSolution, CTSnapshot) {
+         let mut min_loss_sol = (self.prob.save(), self.ct.save());
+@@ -89,7 +99,8 @@ impl Separator {
+             let initial_strike_loss = self.ct.get_total_loss();
+             debug!("[SEP] [s:{n_strikes},i:{n_iter}]     init_l: {}",FMT().fmt2(initial_strike_loss));
+ 
+-            while n_iter_no_improvement < self.config.iter_no_imprv_limit {
++            // also check the clock here: on big layouts a single strike can take many seconds
++            while n_iter_no_improvement < self.config.iter_no_imprv_limit && !term.kill() {
+                 let (loss_before, w_loss_before) = (self.ct.get_total_loss(), self.ct.get_total_weighted_loss(),);
+                 sep_stats += self.move_items_multi();
+                 let (loss, w_loss) = (self.ct.get_total_loss(), self.ct.get_total_weighted_loss(),);
+@@ -268,6 +279,7 @@ impl Separator {
+                 ct: self.ct.clone(),
+                 rng: Xoshiro256PlusPlus::seed_from_u64(self.rng.random()),
+                 sample_config: self.config.sample_config,
++                window: self.window,
+             };
+         });
+         debug!("[SEP] changed strip width to {:.3}", new_width);
+diff --git a/src/optimizer/windows.rs b/src/optimizer/windows.rs
+new file mode 100644
+index 0000000..dc0c5e7
+--- /dev/null
++++ b/src/optimizer/windows.rs
+@@ -0,0 +1,251 @@
++//! Compression of a long strip in several windows at once.
++//!
++//! The normal compression step cuts the strip at a random x, moves everything right of the cut to the left and
++//! separates the collisions, which only concerns items near the cut. So on a long strip several cuts can be worked
++//! on in parallel: the strip is divided into windows, each with its own separator that may only move the items
++//! inside its window. Items right of a window just move left as one. After a short round the gains of all windows
++//! are added up in one layout, the few collisions between items on both sides of a border are separated, and the
++//! next round starts with other borders.
++use crate::config::CompressionConfig;
++use crate::optimizer::separator::{Separator, SeparatorConfig};
++use crate::util::listener::{DummySolListener, ReportType, SolutionListener};
++use crate::util::terminator::{BasicTerminator, Terminator};
++use itertools::Itertools;
++use jagua_rs::Instant;
++use jagua_rs::probs::spp::entities::{SPPlacement, SPProblem, SPSolution};
++use log::info;
++use ordered_float::OrderedFloat;
++use rand::rngs::Xoshiro256PlusPlus;
++use rand::{Rng, RngExt, SeedableRng};
++use std::time::Duration;
++
++/// Part of the strip in which a separator may move items; all other items are frozen.
++#[derive(Debug, Clone, Copy)]
++pub struct Window {
++    pub from: f32,
++    pub to: f32,
++    /// Strip width for which `from` and `to` were chosen; `to` moves left as the strip gets shorter.
++    pub base_width: f32,
++}
++
++impl Window {
++    pub fn range(&self, strip_width: f32) -> (f32, f32) {
++        (self.from, self.to - (self.base_width - strip_width))
++    }
++
++    pub fn contains(&self, x: f32, strip_width: f32) -> bool {
++        let (from, to) = self.range(strip_width);
++        from <= x && x < to
++    }
++}
++
++#[derive(Debug, Clone, Copy)]
++pub struct WindowConfig {
++    pub n_windows: usize,
++    pub round_time: Duration,
++}
++
++/// Cuts stay this share of the window away from its borders, so that few items move near a border.
++const BORDER_MARGIN: f32 = 0.15;
++/// First, smallest and largest step, relative to the typical item size (square root of the mean item area).
++const STEP_INIT: f32 = 0.01;
++const STEP_RANGE: (f32, f32) = (0.0002, 0.05);
++const STEP_UP: f32 = 1.3;
++const STEP_DOWN: f32 = 0.6;
++/// Relative stretches tried on a warm start that collides.
++const STRETCH: [f32; 5] = [0.0, 0.0005, 0.001, 0.002, 0.005];
++/// mm given back at every border when the merged layout cannot be separated.
++const BORDER_SLACK: [f32; 4] = [0.0, 0.2, 0.6, 1.5];
++
++pub fn windowed_compression_phase(
++    prob: SPProblem,
++    mut rng: Xoshiro256PlusPlus,
++    sol_listener: &mut impl SolutionListener,
++    term: &impl Terminator,
++    config: &CompressionConfig,
++    win_config: &WindowConfig,
++) -> SPSolution {
++    let item_size = {
++        let (area, qty) = prob.instance().items.iter()
++            .fold((0.0, 0), |(a, q), (item, n)| (a + item.shape_cd().area() * *n as f32, q + n));
++        (area / qty as f32).sqrt()
++    };
++    // Two items can only touch if their reference points are closer than this
++    let reach = 2.0 * prob.instance().items.iter()
++        .flat_map(|(item, _)| item.shape_cd().vertices().iter().map(|p| p.0.hypot(p.1)).collect_vec())
++        .fold(0.0, f32::max);
++    let window_sep = config.separator_config;
++    let merge_sep = SeparatorConfig { n_workers: window_sep.n_workers * win_config.n_windows, strike_limit: 1, iter_no_imprv_limit: 50, ..window_sep };
++    let init = prob.save();
++    let mut master = Separator::new(prob, Xoshiro256PlusPlus::seed_from_u64(rng.next_u64()), merge_sep);
++
++    // A warm start may collide slightly (rounding, simplified shapes): separate it with everything free to move,
++    // if needed after stretching the layout a little (which the first rounds win back)
++    let Some(mut best) = STRETCH.iter().find_map(|s| if term.kill() { None } else { stretched(&mut master, &init, *s) }) else {
++        info!("[WIN] could not separate the initial layout");
++        return init;
++    };
++    info!("[WIN] start: {:.3} -> {:.3}", init.strip_width(), best.strip_width());
++    let mut steps = vec![item_size * STEP_INIT; win_config.n_windows];
++    let mut round = 0;
++    while !term.kill() && crate::config::target_width().is_none_or(|t| best.strip_width() > t) {
++        let windows = pick_windows(&best, win_config.n_windows, &mut rng);
++        let round_end = {
++            let end = Instant::now() + win_config.round_time;
++            match term.timeout_at() { Some(t) if t < end => t, _ => end }
++        };
++        let seeds = (0..windows.len()).map(|_| rng.next_u64()).collect_vec();
++        let base_prob = { master.change_strip_width(best.strip_width(), Some(f32::MAX)).unwrap(); master.rollback(&best, None); &master.prob };
++        let results = std::thread::scope(|s| {
++            let handles = windows.iter().zip(&seeds).zip(steps.iter_mut()).map(|((win, seed), step)| {
++                let (prob, best) = (base_prob.clone(), &best);
++                s.spawn(move || squeeze_window(prob, best, *win, Xoshiro256PlusPlus::seed_from_u64(*seed), window_sep, round_end, step, item_size, reach))
++            }).collect_vec();
++            handles.into_iter().map(|h| h.join().expect("window thread panicked")).collect_vec()
++        });
++        let gains = results.iter().map(|(sol, ..)| best.strip_width() - sol.strip_width()).collect_vec();
++        let start = Instant::now();
++        let before = best.strip_width();
++        let mut merged = None;
++        for slack in BORDER_SLACK {
++            if slack > 0.0 && term.kill() { break; }
++            merged = merge(&mut master, &best, &windows, &results.iter().map(|r| &r.0).collect_vec(), slack);
++            if merged.is_some() { break; }
++        }
++        if merged.is_none() {
++            // keep at least the gain of the best window
++            let top = gains.iter().position_max_by_key(|g| OrderedFloat(**g)).unwrap();
++            let sols = results.iter().enumerate().map(|(z, r)| if z == top { &r.0 } else { &best }).collect_vec();
++            merged = merge(&mut master, &best, &windows, &sols, 0.0);
++            info!("[WIN] windows do not fit together, keeping only number {top}: {}", merged.is_some());
++        }
++        if let Some(sol) = merged && sol.strip_width() < before {
++            best = sol;
++        }
++        round += 1;
++        info!("[WIN] round {round}: gains {:?}, steps ok/failed {:?}, merged {:.3} -> {:.3} in {:.2}s, {:.0} K evals/s",
++            gains.iter().map(|g| (g * 10.0).round() / 10.0).collect_vec(),
++            results.iter().map(|(_, ok, failed, _)| (*ok, *failed)).collect_vec(),
++            before, best.strip_width(), start.elapsed().as_secs_f32(),
++            results.iter().map(|r| r.3).sum::<usize>() as f32 / 1000.0 / win_config.round_time.as_secs_f32());
++        sol_listener.report(ReportType::CmprFeas, &best);
++    }
++    best
++}
++
++/// The layout stretched horizontally by a factor 1 + `by` (items keep their shape), without collisions, or None.
++fn stretched(master: &mut Separator, init: &SPSolution, by: f32) -> Option<SPSolution> {
++    master.change_strip_width(init.strip_width(), Some(f32::MAX)).ok()?;
++    master.rollback(init, None);
++    if by > 0.0 {
++        for (pk, pi) in init.layout_snapshot().placed_items() {
++            let dx = pi.d_transf().translation().0 * by;
++            let placement = master.prob.remove_item(pk);
++            master.prob.place_item(SPPlacement { d_transf: placement.d_transf.compose().translate((dx, 0.0)).decompose(), ..placement });
++        }
++        master.change_strip_width(init.strip_width() * (1.0 + by), Some(f32::MAX)).ok()?;
++    }
++    let term = BasicTerminator { timeout: Some(Instant::now() + Duration::from_millis(1000)) };
++    let (sol, loss) = master.separate(&term, &mut DummySolListener);
++    (loss.get_total_loss() == 0.0).then_some(sol)
++}
++
++/// Windows of about equal width that cover the strip, shifted by a random amount. Borders lie between two items.
++fn pick_windows(sol: &SPSolution, n: usize, rng: &mut impl Rng) -> Vec<Window> {
++    let width = sol.strip_width();
++    let xs = sol.layout_snapshot().placed_items().values()
++        .map(|pi| pi.d_transf().translation().0)
++        .sorted_by(f32::total_cmp).collect_vec();
++    let offset = rng.random_range(-0.35..0.35);
++    let mut borders = vec![f32::NEG_INFINITY];
++    for z in 1..n {
++        let wanted = (z as f32 + offset) * width / n as f32;
++        let nearest = xs.iter().tuple_windows()
++            .filter(|(a, b)| *b - *a > 0.01)
++            .map(|(a, b)| (a + b) / 2.0)
++            .min_by_key(|m| OrderedFloat((m - wanted).abs()));
++        if let Some(m) = nearest && m > *borders.last().unwrap() {
++            borders.push(m);
++        }
++    }
++    borders.push(f32::INFINITY);
++    borders.into_iter().tuple_windows().map(|(from, to)| Window { from, to, base_width: width }).collect_vec()
++}
++
++/// Shortens the strip by cuts inside one window until `until`. Returns (solution, successful steps, failed steps, evals).
++#[allow(clippy::too_many_arguments)]
++fn squeeze_window(prob: SPProblem, base: &SPSolution, win: Window, rng: Xoshiro256PlusPlus, sep_config: SeparatorConfig,
++                  until: Instant, step: &mut f32, item_size: f32, reach: f32) -> (SPSolution, usize, usize, usize) {
++    let term = BasicTerminator { timeout: Some(until) };
++    // Only the items of the window and those they can touch matter; fewer items make every step much cheaper
++    let mut prob = prob;
++    for (pk, pi) in base.layout_snapshot().placed_items() {
++        let x = pi.d_transf().translation().0;
++        if x < win.from - reach || x > win.to + reach {
++            prob.remove_item(pk);
++        }
++    }
++    let mut best = prob.save();
++    let mut sep = Separator::new(prob, rng, sep_config);
++    sep.set_window(Some(win));
++    let (mut ok, mut failed) = (0, 0);
++    while !term.kill() {
++        let width = best.strip_width();
++        let (from, to) = win.range(width);
++        let (lo, hi) = (from.max(0.0), to.min(width));
++        let margin = (hi - lo) * BORDER_MARGIN;
++        let (lo, hi) = (if from > 0.0 { lo + margin } else { lo }, if to < width { hi - margin } else { hi });
++        if hi - lo < 1.0 {
++            break;
++        }
++        if sep.change_strip_width(width, Some(f32::MAX)).is_err() { break; }
++        sep.rollback(&best, None);
++        let cut = sep.rng.random_range(lo..hi);
++        if sep.change_strip_width(width - *step, Some(cut)).is_err() { break; }
++        let (sol, loss) = sep.separate(&term, &mut DummySolListener);
++        if loss.get_total_loss() == 0.0 {
++            best = sol;
++            ok += 1;
++            *step = (*step * STEP_UP).min(item_size * STEP_RANGE.1);
++        } else if !term.kill() {
++            failed += 1;
++            *step = (*step * STEP_DOWN).max(item_size * STEP_RANGE.0);
++        }
++    }
++    (best, ok, failed, sep.total_evals)
++}
++
++/// One layout with the gains of all windows: every item as its own window left it, moved left by the gains of the
++/// windows before it (minus `slack` per border). None if the result cannot be separated.
++fn merge(master: &mut Separator, base: &SPSolution, windows: &[Window], sols: &[&SPSolution], slack: f32) -> Option<SPSolution> {
++    let mut placements = vec![];
++    let mut shift = 0.0;
++    for (win, sol) in windows.iter().zip(sols) {
++        let width = sol.strip_width();
++        for pi in sol.layout_snapshot().placed_items().values() {
++            if win.contains(pi.d_transf().translation().0, width) {
++                placements.push(SPPlacement {
++                    item_idx: pi.item().idx(),
++                    d_transf: pi.d_transf().compose().translate((-shift, 0.0)).decompose(),
++                });
++            }
++        }
++        shift += (base.strip_width() - width - slack).max(0.0);
++    }
++    let count = |idxs: Vec<usize>| idxs.into_iter().counts();
++    if count(placements.iter().map(|p| p.item_idx).collect()) != count(base.layout_snapshot().placed_items().values().map(|pi| pi.item().idx()).collect()) {
++        info!("[WIN] an item left its window");
++        return None;
++    }
++    for pk in master.prob.layout().placed_items().keys().collect_vec() {
++        master.prob.remove_item(pk);
++    }
++    for p in placements {
++        master.prob.place_item(p);
++    }
++    // sets the new width without moving anything, and rebuilds the collision tracker and the workers
++    master.change_strip_width(base.strip_width() - shift, Some(f32::MAX)).ok()?;
++    let term = BasicTerminator { timeout: Some(Instant::now() + Duration::from_millis(700)) };
++    let (sol, loss) = master.separate(&term, &mut DummySolListener);
++    (loss.get_total_loss() == 0.0).then_some(sol)
++}
+diff --git a/src/optimizer/worker.rs b/src/optimizer/worker.rs
+index c5179e9..267b06d 100644
+--- a/src/optimizer/worker.rs
++++ b/src/optimizer/worker.rs
+@@ -1,4 +1,5 @@
+ use crate::eval::sep_evaluator::SeparationEvaluator;
++use crate::optimizer::windows::Window;
+ use crate::quantify::tracker::CollisionTracker;
+ use crate::sample::search;
+ use crate::sample::search::SampleConfig;
+@@ -20,6 +21,8 @@ pub struct SeparatorWorker {
+     pub ct: CollisionTracker,
+     pub rng: Xoshiro256PlusPlus,
+     pub sample_config: SampleConfig,
++    /// If set, only items inside this window may move
++    pub window: Option<Window>,
+ }
+ 
+ impl SeparatorWorker {
+@@ -33,8 +36,11 @@ impl SeparatorWorker {
+     /// Algorithm 5 from https://doi.org/10.48550/arXiv.2509.13329
+     pub fn move_items(&mut self) -> SepStats {
+         // Collect all colliding items in a random order
+-        let candidates = self.prob.layout().placed_items().keys()
+-            .filter(|pk| self.ct.get_loss(*pk) > 0.0)
++        let strip_width = self.prob.strip_width();
++        let free = |x: f32| self.window.is_none_or(|w| w.contains(x, strip_width));
++        let candidates = self.prob.layout().placed_items().iter()
++            .filter(|(pk, pi)| self.ct.get_loss(*pk) > 0.0 && free(pi.d_transf().translation().0))
++            .map(|(pk, _)| pk)
+             .collect_vec()
+             .tap_mut(|v| v.shuffle(&mut self.rng));
+ 
+@@ -52,14 +58,17 @@ impl SeparatorWorker {
+ 
+                 // Perform the search for a better position for the item
+                 let (best_sample, n_evals) =
+-                    search::search_placement(self.prob.layout(), item, Some(pk), evaluator, self.sample_config, &mut self.rng);
++                    search::search_placement(self.prob.layout(), item, Some(pk), evaluator, self.sample_config, self.window.map(|w| w.range(strip_width)), &mut self.rng);
+ 
+                 let (new_dt, _eval) = best_sample.expect("search_placement should always return a sample");
++                total_evals += n_evals;
++                if self.window.is_some_and(|w| !w.contains(new_dt.translation().0, strip_width)) {
++                    continue; // it would leave the window
++                }
+ 
+                 // Move the item to the new position
+                 self.move_item(pk, new_dt);
+                 total_moves += 1;
+-                total_evals += n_evals;
+             }
+         }
+         SepStats { total_moves, total_evals }
+diff --git a/src/sample/search.rs b/src/sample/search.rs
+index 01b5b18..c76ffe9 100644
+--- a/src/sample/search.rs
++++ b/src/sample/search.rs
+@@ -17,7 +17,7 @@ pub struct SampleConfig {
+ }
+ 
+ /// Algorithm 6 and Figure 7 from https://doi.org/10.48550/arXiv.2509.13329
+-pub fn search_placement(l: &Layout, item: &Item, ref_pk: Option<PItemKey>, mut evaluator: impl SampleEvaluator, sample_config: SampleConfig, rng: &mut impl Rng) -> (Option<(DTransformation, SampleEval)>, usize) {
++pub fn search_placement(l: &Layout, item: &Item, ref_pk: Option<PItemKey>, mut evaluator: impl SampleEvaluator, sample_config: SampleConfig, x_range: Option<(f32, f32)>, rng: &mut impl Rng) -> (Option<(DTransformation, SampleEval)>, usize) {
+     let item_min_dim = f32::min(item.shape_cd().bbox().width(), item.shape_cd().bbox().height());
+ 
+     let mut best_samples = BestSamples::new(sample_config.n_coord_descents, item_min_dim * UNIQUE_SAMPLE_THRESHOLD);
+@@ -38,7 +38,12 @@ pub fn search_placement(l: &Layout, item: &Item, ref_pk: Option<PItemKey>, mut e
+         }
+         None => None,
+     };
+-    let container_sampler = UniformBBoxSampler::new(l.container().outer_cd().bbox(), item, l.container().outer_cd().bbox());
++    let mut sample_bbox = l.container().outer_cd().bbox();
++    if let Some((from, to)) = x_range {
++        sample_bbox.x_min = sample_bbox.x_min.max(from);
++        sample_bbox.x_max = sample_bbox.x_max.min(to);
++    }
++    let container_sampler = UniformBBoxSampler::new(sample_bbox, item, l.container().outer_cd().bbox());
+ 
+     //Perform the focussed sampling
+     if let Some(focussed_sampler) = focussed_sampler {
