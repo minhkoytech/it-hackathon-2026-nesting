@@ -15,12 +15,16 @@ mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
 
 ### Hiện tại
 
+\- **v9** (v8 + pha 2 nén cả tấm vải một lúc) là bản hiện tại. Trên 20 bộ train **chưa từng dùng để chỉnh**: **406 bộ**,
+v8 được 403. Hơn ở 3 bộ đề, không kém ở bộ nào, 20/20 hợp lệ, ≤ 105 giây/bộ. Xem **v9**.\
+\- **Cần build lại sparrow** với patch mới để có v9. Bản sparrow cũ vẫn chạy, nhưng solver tự dùng cách của v8.\
 \- **v8** (sparrow + xếp theo khối): **393 bộ** (chạy lại được 394), dùng trung bình ~82% vải, ≤ 108 giây/bộ, 20/20 đáp
 án hợp lệ.\
 \- So với solver nền (xếp tham lam, 342 bộ, 71,5%): **+51-52 bộ**.\
 \- Đã thử thêm 18 đầu vào lạ trong giới hạn của đề (hình tròn, 256 đỉnh, 40 mảnh/bộ, mảnh nhỏ/to hơn train ×0,4 đến ×4)
 và máy ít luồng: đều hợp lệ, ≤ 110 giây. Sửa 2 chỗ: khối nhiều mảnh hơn khi mảnh nhỏ (vuông + tam giác 40 mm: 2700 → 3208
-bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 213 → 216). Xem **Đầu vào lạ và máy yếu**.\- Máy chưa build sparrow: trước đây lệnh thi bị lỗi và không ghi đáp án; giờ solver lùi về Model 2 theo NOTE (`set_000000`:
+bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 213 → 216). Xem **Đầu vào lạ và máy yếu**.\
+\- Máy chưa build sparrow: trước đây lệnh thi bị lỗi và không ghi đáp án; giờ solver lùi về Model 2 theo NOTE (`set_000000`:
 29 bộ, đủ sparrow 30). Xem **Khi không có sparrow**.
 
 ### Các bước tăng chính
@@ -33,11 +37,12 @@ bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 2
 | sparrow v6: **xếp theo khối** rồi ghép dọc tấm vải | 390 | 81,4% |
 | **v8**: nhắm thẳng n+1 bộ, trượt các khối sát nhau | **393** | **81,9%** |
 
-Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ).
+Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ). v9 chưa có trong bảng: bản cuối cùng chưa được đo lại trên 20 bộ này (bản
+thử đầu tiên của v9 được 396).
 
 ### Đã thử nhưng không giữ
 
-\- Sau v8 đã thử nhiều hướng: gộp khối, đổi lịch các pha, khởi động lại, cài đặt sparrow, lấp lỗ, khối tuần hoàn, giới hạn
+\- Giữa v8 và v9 đã thử nhiều hướng: gộp khối, đổi lịch các pha, khởi động lại, cài đặt sparrow, lấp lỗ, khối tuần hoàn, giới hạn
 góc xoay, sparrow bản SIMD, ghép xen khối cùng cỡ, trượt từng mảnh. Tất cả nằm trong mức may rủi ±1 bộ.\
 \- Chạy lại v8 không đổi gì đã lệch 393 ↔ 394, nên hơn kém 1 bộ chưa phải là cải tiến.
 
@@ -52,7 +57,7 @@ khai, có khai báo và không dùng mạng lúc chấm, nhưng phép đo trần
 
 \- **Trần diện tích** (phủ kín 100%, không thể đạt): 476 bộ.\
 \- **90% vải** cần ~429 bộ (+35): khối phải dày ~92% trong khi hiện ~84,6%, nên không thực tế.\
-\- **Cho v8 chạy lâu gấp 10 lần** (1100 giây, 5 bộ sát ngưỡng): khối chỉ dày thêm ~1,2%. Trần của cách làm hiện tại là
+\- **Cho v8 chạy lâu gấp 10 lần** (1100 giây, 5 bộ sát ngưỡng): khối chỉ dày thêm ~1,2%. Trần của cách làm v8 là
 ~**399 bộ (~83,7%)**; trong 2 phút thực tế được ~394-397 bộ.
 
 ### Vải đang mất ở đâu
@@ -100,6 +105,19 @@ File `sparrow.exe` không nằm trong repo. Nếu chưa build, `nest.solve_sparr
 đã vừa tấm vải** (≤ 6000 mm) thay vì nén tiếp vô ích; nhờ vậy CPU được chuyển sang thử thêm bộ. Patch cũng thêm 2 tùy chọn chỉ
 dùng để đo: `--simpl-tolerance` (đơn giản hoá hình mảnh) và `--concavity-cutoff` (lấp khe hẹp); solver không dùng chúng.
 
+Từ v9, patch thêm `--windows N` (nén một dải dài ở N vùng song song, file mới `src/optimizer/windows.rs`) và cho sparrow xem
+đồng hồ thường xuyên hơn, nên nó dừng đúng giờ. **Máy đã build sparrow từ patch cũ cần build lại**:
+
+```
+cd engines\sparrow
+git checkout -- .
+git apply ..\..\patches\sparrow-target-width.patch
+set PATH=..\llvm-dlltool;%PATH%
+cargo build --release --features only_final_svg
+```
+
+Kiểm tra: `target\release\sparrow.exe --help` phải có dòng `--windows`. `--shrink-range` và `--patience` chỉ dùng để đo.
+
 Bản sparrow dùng SIMD (chỉ để đo, solver không cần): `RUSTC_BOOTSTRAP=1` cho phép rustc stable dùng tính năng `portable_simd`
 của nightly, `x86-64-v3` là CPU có AVX2.
 
@@ -113,7 +131,7 @@ cargo build --release --features only_final_svg,simd
 ## Chạy
 
 ```
-# solver mạnh (v8, xếp theo khối): solver nền làm mức sàn, sparrow xếp các khối vài bộ rồi ghép sát nhau dọc tấm vải; tổng 110 giây
+# solver mạnh (v9, xếp theo khối): solver nền làm mức sàn, sparrow xếp các khối vài bộ rồi ghép sát nhau dọc tấm vải và nén cả tấm; tổng 110 giây
 python -m nest.solve_sparrow dataset/train/set_000000.json -o out/sol.json --svg out/sol.svg --time 110
 
 # solver nền (chỉ cần Python)
@@ -124,7 +142,7 @@ python -m nest.checker dataset/train/set_000000.json out/sol.json
 
 # đo trên 20 bộ train
 python scripts/bench.py --count 20 --time 30 --angles 4 --jobs 10 --tag baseline_a4
-python scripts/bench_sparrow.py --count 20 --time 110 --parallel-sets 1 --tag sparrow_v8   # thêm --only set_000400 ... để chạy vài bộ
+python scripts/bench_sparrow.py --count 20 --time 110 --parallel-sets 1 --tag sparrow_v9   # thêm --only set_000400 ... để chạy vài bộ
 python scripts/bench_sparrow.py --tag thu --set PHASE_B_CHUNK=30   # đổi tạm một hằng số của solve_sparrow khi đo
 python scripts/tune_sparrow.py --sets set_000000 set_000400 --time 50 --configs cold_5x4 inc_2x10
 python scripts/bench_sparrow.py --count 10 --threads 6 --tag t6   # giả lập máy 8 luồng (6 luồng cho solver)
@@ -215,15 +233,15 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | `scripts/tune_phaseb.py` | So sánh lịch pha 2: 1 lượt dài hay nhiều lượt ngắn nối tiếp, chạy tiếp từ khối tốt nhất hay chạy lại từ đầu |
 | `scripts/tune_restart.py` | So sánh lịch pha 1: 1 lượt dài hay nhiều lượt ngắn (nhiều seed) |
 | `scripts/tune_sparrow_cfg.py` | So sánh cài đặt của sparrow: chia thời gian khám phá/nén, đơn giản hoá hình, lấp khe hẹp |
-| `nest/solve_sparrow.py` | `solve()` = v8 (mức sàn, chạy song song với pha 1 → pha 1 xếp các cỡ khối ~30 mảnh song song (nhiều hơn khi mảnh nhỏ so với khổ vải; ≥ 3 lượt kể cả máy ít luồng) → ghép sát nhau → pha 2 nén đúng các khối cần cho n+1 bộ, lượt ~20 s); `solve_strip()` = v5: mức sàn bằng solver nền → pha 1 dò các số bộ có cửa (≤ 84% trần) song song → pha 2 mọi lượt đua vào số bộ kế tiếp: lượt "tiếp" (từ dải n+1 ngắn nhất) và lượt "nối" (từ n bộ + 1 bộ). Thiếu sparrow hoặc sparrow lỗi: `fallback()` chạy Model 2 tới hạn, rồi solver nền |
+| `nest/solve_sparrow.py` | `solve()` = v9 (mức sàn, chạy song song với pha 1 → pha 1 xếp các cỡ khối ~30 mảnh song song (nhiều hơn khi mảnh nhỏ so với khổ vải; ≥ 3 lượt kể cả máy ít luồng) → ghép sát nhau → pha 2 nén cả dải n+1 bộ ở nhiều vùng song song; với sparrow cũ hoặc trên 1200 mảnh thì như v8: nén riêng các khối cần cho n+1 bộ, lượt ~20 s); `solve_strip()` = v5: mức sàn bằng solver nền → pha 1 dò các số bộ có cửa (≤ 84% trần) song song → pha 2 mọi lượt đua vào số bộ kế tiếp: lượt "tiếp" (từ dải n+1 ngắn nhất) và lượt "nối" (từ n bộ + 1 bộ). Thiếu sparrow hoặc sparrow lỗi: `fallback()` chạy Model 2 tới hạn, rồi solver nền |
 | `scripts/tune_sparrow.py` | So sánh cách chia luồng / kiểu khởi đầu bằng độ dài dải cho n+1 bộ |
-| `patches/sparrow-target-width.patch` | Phần sửa trong sparrow: `--target-width` (dừng sớm khi dải vừa tấm vải); `--simpl-tolerance`, `--concavity-cutoff` để đo |
+| `patches/sparrow-target-width.patch` | Phần sửa trong sparrow: `--target-width` (dừng sớm khi dải vừa tấm vải), `--windows` (nén dải dài ở nhiều vùng song song); `--simpl-tolerance`, `--concavity-cutoff`, `--shrink-range`, `--patience` để đo |
 | `nest/render.py` | Vẽ SVG (trục y hướng lên như đề) |
 | `scripts/bench.py`, `scripts/bench_sparrow.py` | Đo n, tỉ lệ dùng vải, thời gian trên nhiều bộ train |
 | `nest/site_format.py`, `scripts/to_site.py` | Chuyển đáp án sang file nạp được trên trang demo |
 | `web/server.py`, `web/static/` | Web demo: chọn bộ rập, xếp, xem sơ đồ, so sánh, chấm và tải đáp án |
 | `note/engine.py` | Máy xếp theo NOTE (numba): dải 1 mm, Bottom-Left / Bottom-Left-Fill, vị trí ứng viên theo lưới Y 2 mm, chấm điểm Bottom-Left, Best-Fit, mép phải hoặc bằng cây XGBoost |
-| `note/solver.py` | Model 1 (Bottom-Left), Model 2 (multi-start 10 chiến lược + SA/local search trên thứ tự và góc xoay), Model 3 (Model 2 + ML); `python -m note.solver` chạy Model 2, là solver dự phòng của v8 khi thiếu sparrow |
+| `note/solver.py` | Model 1 (Bottom-Left), Model 2 (multi-start 10 chiến lược + SA/local search trên thứ tự và góc xoay), Model 3 (Model 2 + ML); `python -m note.solver` chạy Model 2, là solver dự phòng khi thiếu sparrow |
 | `note/ml.py`, `note/models/*.json` | Giai đoạn 3: tạo dữ liệu, huấn luyện XGBoost chấm vị trí ứng viên và chọn chiến lược theo đặc trưng bộ đề |
 | `scripts/ablation.py` | Chạy 3 model trên 20 bộ đo, kiểm tra bằng checker, in tổng n, vải thừa, % dùng vải, thời gian, số đáp án hợp lệ |
 
@@ -239,7 +257,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | Baseline, 8 góc | 71,0% | 339 | 20/20 |
 | Baseline, 16 góc | 66,1% | 306 | 20/20 |
 
-### Solver mạnh: từ v1 tới v8
+### Solver mạnh: từ v1 tới v9
 
 20 bộ train như trên, máy 16 nhân / 22 luồng:
 
@@ -256,6 +274,57 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 v6 không kém v5 ở bộ nào, hơn ở 17/20 bộ (`set_000250` +3, `set_000600` +2). So với solver nền: +48 bộ trên 20 bộ đề.
 
 v7 cho kết quả trùng v6 ở cả 20 bộ (lợi ~1% về mm/bộ khi tinh chỉnh chưa đủ để thêm trọn 1 bộ); giữ v7 vì đa dạng hơn.
+
+#### v9: nén cả tấm vải một lúc
+
+v8 nén từng khối riêng rồi ghép lại, nên các mảnh ở hai bên mối nối không bao giờ được xếp lại cùng nhau. v9 ghép các khối thành
+dải n+1 bộ ngắn nhất (dài hơn tấm vải tới ~10%), rồi đưa **cả dải** cho sparrow nén tiếp.
+
+sparrow gốc nén dải dài rất chậm: mỗi bước nó cắt dải ở một chỗ ngẫu nhiên, đẩy phần bên phải sang trái một chút rồi gỡ va chạm
+quanh chỗ cắt. Vì chỉ các mảnh gần chỗ cắt phải xếp lại, có thể làm nhiều chỗ cùng lúc. Phần đội viết thêm trong sparrow
+(`windows.rs`):
+
+\- Chia dải thành 5 vùng (máy 22 luồng), mỗi vùng 4 luồng. Mỗi vùng chỉ được dời mảnh của mình và chỉ xét va chạm với mảnh ở gần.\
+\- Mỗi 3 giây, cộng phần rút ngắn của mọi vùng vào một dải chung, gỡ va chạm ở ranh giới, rồi chia lại vùng ở chỗ khác.\
+\- Bước nén tự chỉnh: thành công thì bước dài hơn, thất bại thì ngắn đi. Bước mặc định của sparrow (3 mm trên dải 6000 mm) quá to.\
+\- Dừng ngay khi dải vừa tấm vải, rồi thử tiếp n+2 bộ nếu còn giờ.
+
+Lịch: 65% thời gian cho pha 1 (xếp khối), 35% cho pha 2 (nén cả dải).
+
+**Đo trên 20 bộ chưa từng dùng để chỉnh** (`set_000025`, `set_000075`, … `set_000975`), chạy xen kẽ v8 và v9 trên từng bộ để nhiệt
+độ máy ảnh hưởng đều. "Bộ lẻ" tính cả phần của bộ kế tiếp đã vừa chỗ:
+
+| Bộ đề | v8 | v9 | Bộ lẻ v8 | Bộ lẻ v9 |
+|---|---|---|---|---|
+| `set_000025` | 14 | 14 | 14,47 | 14,72 |
+| `set_000075` | 28 | 28 | 28,37 | 28,70 |
+| `set_000125` | 23 | 23 | 23,56 | 23,66 |
+| `set_000175` | 16 | 16 | 16,07 | 16,16 |
+| `set_000225` | 9 | 9 | 9,46 | 9,51 |
+| `set_000275` | 14 | 14 | 14,07 | 14,26 |
+| `set_000325` | 20 | 20 | 20,22 | 20,34 |
+| `set_000375` | 26 | **27** | 26,62 | 27,01 |
+| `set_000425` | 22 | **23** | 22,99 | 23,15 |
+| `set_000475` | 32 | 32 | 32,43 | 32,78 |
+| `set_000525` | 13 | 13 | 13,28 | 13,62 |
+| `set_000575` | 30 | 30 | 30,46 | 30,64 |
+| `set_000625` | 23 | 23 | 23,43 | 23,67 |
+| `set_000675` | 25 | **26** | 25,85 | 26,28 |
+| `set_000725` | 33 | 33 | 33,40 | 33,51 |
+| `set_000775` | 17 | 17 | 17,71 | 17,91 |
+| `set_000825` | 12 | 12 | 12,63 | 12,81 |
+| `set_000875` | 16 | 16 | 16,45 | 16,58 |
+| `set_000925` | 18 | 18 | 18,04 | 18,14 |
+| `set_000975` | 12 | 12 | 12,32 | 12,41 |
+| **Tổng** | **403** | **406** | 411,83 | 415,84 |
+
+v9 hơn ở 3 bộ đề, không kém ở bộ nào; số bộ lẻ cao hơn ở cả 20 bộ (trung bình +0,2 bộ mỗi bộ đề). Lâu nhất 104,9 giây, v8
+108,2 giây. Chỉ 3/20 bộ đề thêm được trọn 1 bộ, vì +0,2 bộ thường chưa đủ lấp phần còn thiếu.
+
+Các cách chia thời gian khác (pha 1 chiếm 25%, 45%, 65%; có hoặc không nén riêng từng khối ở giữa) chênh nhau không quá mức may
+rủi trên 8 bộ đề, nên giữ lịch đơn giản nhất. Thêm bước đổi chỗ hai mảnh khi bí, hoặc thử lâu hơn khi bí, cũng không giúp.
+
+Khi tổng số mảnh có thể vượt 1200 (mảnh nhỏ) thì mỗi bước nén cả dải quá chậm, nên solver dùng pha 2 của v8.
 
 #### v8
 
@@ -336,9 +405,9 @@ Tinh chỉnh khối (`scripts/tune_blocks.py`, 6 bộ, 45 giây, đo "số bộ 
 | 10 × 2, 5 cỡ khối × 2 seed | 89 | 98,8% |
 | 10 × 2, 10 cỡ khối | 89 | 98,1% |
 
-### Đã thử sau v8 nhưng không giữ
+### Đã thử giữa v8 và v9 nhưng không giữ
 
-Các thử nghiệm dưới đây đều nằm trong mức may rủi, nên solver vẫn là v8:
+Các thử nghiệm dưới đây đều nằm trong mức may rủi:
 
 | Thử nghiệm | Tổng n (20 bộ) | Ghi chú |
 |---|---|---|
@@ -489,7 +558,7 @@ bộ ở 6/20 bộ đề.\
 9/20 bộ đề, nhưng chỉ ở 1 bộ đề nó thêm được trọn 1 bộ. 1 bộ vẫn nằm trong mức may rủi của SA, nên đây là bằng chứng yếu; bằng chứng
 rõ hơn là phép đo trên bộ train chưa thấy ở trên (+0,9% độ dài dải).\
 \- Model 3 vẫn kém v8 11 bộ: xếp tham lam theo luật, dù có học, không nén chặt bằng sparrow (tối ưu liên tục,
-xoay tự do). Solver chính vẫn là v8.
+xoay tự do). Solver chính vẫn là sparrow + khối.
 
 ### Trần: cho v8 chạy lâu gấp 10 lần
 
@@ -520,14 +589,15 @@ hoặc quá 2 phút bị tính cả tấm vải là vải thừa, và máy chấ
 
 `scripts/stress_inputs.py` tạo các đầu vào nằm trong giới hạn của đề (tới 30 loại và 40 mảnh mỗi bộ, 3-256 đỉnh, hình
 tròn). `scripts/stress_run.py` chạy từng đầu vào như máy chấm: tiến trình mới, tính cả thời gian khởi động Python, giới
-hạn 2 phút, rồi chấm bằng checker. Số bộ là của bản hiện tại:
+hạn 2 phút, rồi chấm bằng checker. 5 đầu vào `small_set_7500`, `circles`, `max40_types30`, `v256_negative`, `big_pieces` đã
+chạy lại với v9 (hợp lệ, ≤ 107,3 giây); 13 đầu vào còn lại là số của v8:
 
 | Đầu vào | Nội dung | Mảnh/bộ | Trần diện tích | n | Vải dùng |
 |---|---|---|---|---|---|
 | `statement_example` | ví dụ trong đề: 2 chữ nhật 60 × 80, 1 hình tròn r = 50 | 3 | 515,6 | 440 | 85,3% |
-| `small_set_7500` | vuông 40 mm, tam giác vuông cạnh 40 mm | 2 | 3750 | **3208** (v8 cũ 2700) | 85,5% |
+| `small_set_7500` | vuông 40 mm, tam giác vuông cạnh 40 mm | 2 | 3750 | **3295** (v8 3208) | 87,9% |
 | `one_circle_7000` | 1 hình tròn r = 20 | 1 | 7162 | 5157 | 72,0% |
-| `circles` | 6 hình tròn r = 30-150 | 6 | 72,3 | 60 | 82,9% |
+| `circles` | 6 hình tròn r = 30-150 | 6 | 72,3 | 61 (v8 60) | 84,3% |
 | `pants_circles` | `set_000000` thêm 3 hình tròn | 15 | 32,0 | 27 | 84,3% |
 | `collinear` | đa giác có đỉnh thẳng hàng | 4 | 71,8 | 67 | 93,4% |
 | `max40_types30` | 30 loại, 40 mảnh/bộ | 40 | 14,5 | 11 | 76,1% |
