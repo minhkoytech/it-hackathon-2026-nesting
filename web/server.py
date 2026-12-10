@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -30,6 +31,7 @@ TRAIN_CANDIDATES = (
     os.path.join(ROOT, "ITHackathon-main", "train"),
     os.path.join(ROOT, "ITHackathon", "train"),
 )
+DATASET_URL = "https://github.com/miqua2308/ITHackathon.git"      # the public train sets; not part of this repo
 SAMPLE_RE = re.compile(r"^set_\d{6}\.json$")
 MAX_BODY = 32 * 1024 * 1024
 STRONG_SECONDS = 120
@@ -50,6 +52,30 @@ def train_dir():
         if os.path.isdir(path) and any(SAMPLE_RE.match(f) for f in os.listdir(path)):
             return path
     return TRAIN_CANDIDATES[0]
+
+
+def has_samples():
+    path = train_dir()
+    return os.path.isdir(path) and any(SAMPLE_RE.match(f) for f in os.listdir(path))
+
+
+def ensure_dataset():
+    """Clone the public train sets into dataset/ when this machine has none (a fresh clone or pull of the repo)."""
+    if has_samples():
+        return
+    target = os.path.join(ROOT, "dataset")
+    print(f"Chưa có bộ train, đang tải từ {DATASET_URL} vào dataset/ ...", flush=True)
+    # give up on a dead connection, and never wait for a password prompt
+    cmd = ["git", "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=30",
+           "clone", "--depth", "1", "--quiet", DATASET_URL, target]
+    try:
+        subprocess.run(cmd, check=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except (OSError, subprocess.CalledProcessError) as e:
+        why = "xem lỗi git ở trên" if isinstance(e, subprocess.CalledProcessError) else "máy chưa cài git?"
+        print(f"Không tải được bộ train ({why}).", flush=True)
+        print(f"Tự tải bằng lệnh: git clone {DATASET_URL} dataset", flush=True)
+        return
+    print(f"Đã tải bộ train: {train_dir()}" if has_samples() else "Đã tải nhưng không thấy tệp set_*.json.", flush=True)
 
 
 def sparrow_available():
@@ -302,6 +328,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     a = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")   # messages are Vietnamese; Windows consoles default to cp1252
+    ensure_dataset()
     srv = ThreadingHTTPServer(("0.0.0.0", a.port), Handler)
     print(f"Web demo: http://0.0.0.0:{a.port}", flush=True)
     srv.serve_forever()
