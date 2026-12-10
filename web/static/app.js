@@ -1101,6 +1101,10 @@ async function init() {
     const sel = $("sampleSelect");
     sel.innerHTML = `<option value="">— chọn bộ mẫu —</option>` + names.map((n) => `<option value="${n}">${n}</option>`).join("");
     if (names.length) await loadSample(names[0]);
+    else {
+      sel.innerHTML = `<option value="">— chưa có dữ liệu train —</option>`;
+      showInputError("Máy chủ chưa có bộ train. Ở thư mục dự án, chạy: git clone https://github.com/miqua2308/ITHackathon.git dataset rồi tải lại trang. Bạn vẫn có thể mở tệp JSON hoặc dán JSON.");
+    }
   } catch (e) { showInputError(e.message); }
 }
 
