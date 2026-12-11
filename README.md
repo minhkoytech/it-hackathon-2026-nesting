@@ -16,14 +16,15 @@ mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
 ### Hiện tại
 
 \- **v9** (v8 + pha 2 nén cả tấm vải một lúc) là bản hiện tại. Trên 20 bộ train **chưa từng dùng để chỉnh**: **406 bộ**,
-v8 được 403. Hơn ở 3 bộ đề, không kém ở bộ nào, 20/20 hợp lệ, ≤ 105 giây/bộ. Xem **v9**.\
+v8 được 403. Hơn ở 3 bộ đề, không kém ở bộ nào, 20/20 hợp lệ, ≤ 105 giây/bộ. Trên 20 bộ đo chính: **397 bộ** (82,8% vải), v8
+được 393 và 394 (hai lần chạy). Xem **v9**.\
 \- **Cần build lại sparrow** với patch mới để có v9. Bản sparrow cũ vẫn chạy, nhưng solver tự dùng cách của v8.\
 \- **v8** (sparrow + xếp theo khối): **393 bộ** (chạy lại được 394), dùng trung bình ~82% vải, ≤ 108 giây/bộ, 20/20 đáp
 án hợp lệ.\
-\- So với solver nền (xếp tham lam, 342 bộ, 71,5%): **+51-52 bộ**.\
+\- So với solver nền (xếp tham lam, 342 bộ, 71,5%): v9 **+55 bộ**.\
 \- Đã thử thêm 18 đầu vào lạ trong giới hạn của đề (hình tròn, 256 đỉnh, 40 mảnh/bộ, mảnh nhỏ/to hơn train ×0,4 đến ×4)
-và máy ít luồng: đều hợp lệ, ≤ 110 giây. Sửa 2 chỗ: khối nhiều mảnh hơn khi mảnh nhỏ (vuông + tam giác 40 mm: 2700 → 3208
-bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 213 → 216). Xem **Đầu vào lạ và máy yếu**.\
+và máy ít luồng: đều hợp lệ, với v9 ≤ 107,3 giây. Sửa 2 chỗ: khối nhiều mảnh hơn khi mảnh nhỏ (vuông + tam giác 40 mm: 2700 → 3208
+bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 213 → 216, v9: **221**). Xem **Đầu vào lạ và máy yếu**.\
 \- Máy chưa build sparrow: trước đây lệnh thi bị lỗi và không ghi đáp án; giờ solver lùi về Model 2 theo NOTE (`set_000000`:
 29 bộ, đủ sparrow 30). Xem **Khi không có sparrow**.
 
@@ -35,10 +36,10 @@ bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 2
 | sparrow v1: thử nhiều số bộ song song | 363 | 75,8% |
 | sparrow v5: mức sàn, dừng sớm, lượt "nối" | 370 | 77,3% |
 | sparrow v6: **xếp theo khối** rồi ghép dọc tấm vải | 390 | 81,4% |
-| **v8**: nhắm thẳng n+1 bộ, trượt các khối sát nhau | **393** | **81,9%** |
+| v8: nhắm thẳng n+1 bộ, trượt các khối sát nhau | 393 | 81,9% |
+| **v9**: nén cả tấm vải ở nhiều vùng song song | **397** | **82,8%** |
 
-Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ). v9 chưa có trong bảng: bản cuối cùng chưa được đo lại trên 20 bộ này (bản
-thử đầu tiên của v9 được 396).
+Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ).
 
 ### Đã thử nhưng không giữ
 
@@ -56,9 +57,9 @@ khai, có khai báo và không dùng mạng lúc chấm, nhưng phép đo trần
 ### Giới hạn
 
 \- **Trần diện tích** (phủ kín 100%, không thể đạt): 476 bộ.\
-\- **90% vải** cần ~429 bộ (+35): khối phải dày ~92% trong khi hiện ~84,6%, nên không thực tế.\
+\- **90% vải** cần ~429 bộ (+32 so với v9): khối phải dày ~92% trong khi hiện ~84,6%, nên không thực tế.\
 \- **Cho v8 chạy lâu gấp 10 lần** (1100 giây, 5 bộ sát ngưỡng): khối chỉ dày thêm ~1,2%. Trần của cách làm v8 là
-~**399 bộ (~83,7%)**; trong 2 phút thực tế được ~394-397 bộ.
+~**399 bộ (~83,7%)**; v9 được 397 bộ trong 2 phút.
 
 ### Vải đang mất ở đâu
 
@@ -269,7 +270,8 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | sparrow v5: v4 + lượt "nối" + bỏ số bộ vô vọng | ≤ 108 s | 77,3% | 370 | 20/20 |
 | sparrow v6: xếp theo khối + ghép bằng knapsack | ≤ 108 s | 81,4% | 390 | 20/20 |
 | sparrow v7: v6 với khối ~30 mảnh, pha 2 thử thêm khối lớn | ≤ 108 s | 81,4% | 390 | 20/20 |
-| **sparrow v8: pha 2 nhắm thẳng n+1 bộ + trượt các khối sát vào nhau** | ≤ 108 s | **81,9%** | **393** | 20/20 |
+| sparrow v8: pha 2 nhắm thẳng n+1 bộ + trượt các khối sát vào nhau | ≤ 108 s | 81,9% | 393 | 20/20 |
+| **sparrow v9: pha 2 nén cả dải n+1 bộ ở nhiều vùng song song** | ≤ 106 s | **82,8%** | **397** | 20/20 |
 
 v6 không kém v5 ở bộ nào, hơn ở 17/20 bộ (`set_000250` +3, `set_000600` +2). So với solver nền: +48 bộ trên 20 bộ đề.
 
@@ -321,6 +323,10 @@ Lịch: 65% thời gian cho pha 1 (xếp khối), 35% cho pha 2 (nén cả dải
 v9 hơn ở 3 bộ đề, không kém ở bộ nào; số bộ lẻ cao hơn ở cả 20 bộ (trung bình +0,2 bộ mỗi bộ đề). Lâu nhất 104,9 giây, v8
 108,2 giây. Chỉ 3/20 bộ đề thêm được trọn 1 bộ, vì +0,2 bộ thường chưa đủ lấp phần còn thiếu.
 
+**Trên 20 bộ đo chính** (đã dùng để chỉnh v1-v9, nên phép đo ở trên đáng tin hơn): v9 được **397 bộ**, 406,00 bộ lẻ; v8 chạy
+lại được 394 bộ, 403,26 bộ lẻ. So với lần đo v8 trong bảng **Từng bộ đề** (393), v9 hơn ở 4 bộ đề, không kém ở bộ nào. So với
+lần chạy lại, v9 hơn ở 4 bộ đề và kém ở 1 (`set_000450`: 30 → 29). Lâu nhất 105,1 giây.
+
 Các cách chia thời gian khác (pha 1 chiếm 25%, 45%, 65%; có hoặc không nén riêng từng khối ở giữa) chênh nhau không quá mức may
 rủi trên 8 bộ đề, nên giữ lịch đơn giản nhất. Thêm bước đổi chỗ hai mảnh khi bí, hoặc thử lâu hơn khi bí, cũng không giúp.
 
@@ -354,28 +360,28 @@ khối gần như không tốn gì. Các khối cỡ khác nhau được ghép b
 
 Số bộ của từng bộ đề qua các phiên bản:
 
-| Bộ đề | Trần diện tích | Solver nền | v1 | v5 | v6 | v8 | % dùng vải (v8) |
-|---|---|---|---|---|---|---|---|
-| `set_000000` | 35,9 | 27 | 29 | 29 | **30** | **30** | 83,6% |
-| `set_000050` | 23,6 | 17 | 18 | 18 | **19** | **19** | 80,7% |
-| `set_000100` | 21,0 | 15 | 16 | 16 | **17** | **17** | 80,8% |
-| `set_000150` | 10,8 | 7 | 8 | 8 | **9** | **9** | 83,3% |
-| `set_000200` | 25,0 | 17 | 17 | 19 | **20** | **20** | 80,0% |
-| `set_000250` | 42,0 | 30 | 33 | 33 | **36** | **36** | 85,7% |
-| `set_000300` | 21,9 | 16 | 17 | 17 | **18** | **18** | 82,2% |
-| `set_000350` | 12,1 | 9 | 9 | 9 | **9** | **9** | 74,6% |
-| `set_000400` | 36,9 | 28 | 29 | 30 | 31 | **32** | 86,7% |
-| `set_000450` | 36,4 | 26 | 25 | 28 | **29** | **29** | 79,8% |
-| `set_000500` | 12,9 | 9 | 10 | 10 | **10** | **10** | 77,8% |
-| `set_000550` | 12,5 | 9 | 9 | 9 | **10** | **10** | 80,1% |
-| `set_000600` | 37,1 | 25 | 29 | 29 | 31 | **32** | 86,2% |
-| `set_000650` | 18,9 | 13 | 15 | 15 | **16** | **16** | 84,8% |
-| `set_000700` | 35,0 | 26 | 27 | 27 | **28** | **28** | 80,0% |
-| `set_000750` | 11,0 | 8 | 8 | 9 | **9** | **9** | 81,7% |
-| `set_000800` | 17,6 | 12 | 13 | 13 | **14** | **14** | 79,6% |
-| `set_000850` | 16,8 | 12 | 13 | 13 | **14** | **14** | 83,3% |
-| `set_000900` | 20,5 | 15 | 16 | 16 | **17** | **17** | 83,0% |
-| `set_000950` | 28,8 | 21 | 22 | 22 | 23 | **24** | 83,5% |
+| Bộ đề | Trần diện tích | Solver nền | v1 | v5 | v6 | v8 | v9 | % dùng vải (v9) |
+|---|---|---|---|---|---|---|---|---|
+| `set_000000` | 35,9 | 27 | 29 | 29 | 30 | 30 | **31** | 86,4% |
+| `set_000050` | 23,6 | 17 | 18 | 18 | 19 | 19 | 19 | 80,7% |
+| `set_000100` | 21,0 | 15 | 16 | 16 | 17 | 17 | **18** | 85,6% |
+| `set_000150` | 10,8 | 7 | 8 | 8 | 9 | 9 | 9 | 83,3% |
+| `set_000200` | 25,0 | 17 | 17 | 19 | 20 | 20 | 20 | 80,0% |
+| `set_000250` | 42,0 | 30 | 33 | 33 | 36 | 36 | 36 | 85,7% |
+| `set_000300` | 21,9 | 16 | 17 | 17 | 18 | 18 | 18 | 82,2% |
+| `set_000350` | 12,1 | 9 | 9 | 9 | 9 | 9 | **10** | 82,9% |
+| `set_000400` | 36,9 | 28 | 29 | 30 | 31 | 32 | 32 | 86,7% |
+| `set_000450` | 36,4 | 26 | 25 | 28 | 29 | 29 | 29 | 79,8% |
+| `set_000500` | 12,9 | 9 | 10 | 10 | 10 | 10 | 10 | 77,8% |
+| `set_000550` | 12,5 | 9 | 9 | 9 | 10 | 10 | 10 | 80,1% |
+| `set_000600` | 37,1 | 25 | 29 | 29 | 31 | 32 | 32 | 86,2% |
+| `set_000650` | 18,9 | 13 | 15 | 15 | 16 | 16 | 16 | 84,8% |
+| `set_000700` | 35,0 | 26 | 27 | 27 | 28 | 28 | **29** | 82,9% |
+| `set_000750` | 11,0 | 8 | 8 | 9 | 9 | 9 | 9 | 81,7% |
+| `set_000800` | 17,6 | 12 | 13 | 13 | 14 | 14 | 14 | 79,6% |
+| `set_000850` | 16,8 | 12 | 13 | 13 | 14 | 14 | 14 | 83,3% |
+| `set_000900` | 20,5 | 15 | 16 | 16 | 17 | 17 | 17 | 83,0% |
+| `set_000950` | 28,8 | 21 | 22 | 22 | 23 | 24 | 24 | 83,5% |
 
 #### Tinh chỉnh trước v8 (v5-v7)
 
@@ -589,16 +595,15 @@ hoặc quá 2 phút bị tính cả tấm vải là vải thừa, và máy chấ
 
 `scripts/stress_inputs.py` tạo các đầu vào nằm trong giới hạn của đề (tới 30 loại và 40 mảnh mỗi bộ, 3-256 đỉnh, hình
 tròn). `scripts/stress_run.py` chạy từng đầu vào như máy chấm: tiến trình mới, tính cả thời gian khởi động Python, giới
-hạn 2 phút, rồi chấm bằng checker. 5 đầu vào `small_set_7500`, `circles`, `max40_types30`, `v256_negative`, `big_pieces` đã
-chạy lại với v9 (hợp lệ, ≤ 107,3 giây); 13 đầu vào còn lại là số của v8:
+hạn 2 phút, rồi chấm bằng checker. Số trong bảng là của v9, chỗ nào khác v8 thì ghi thêm số của v8:
 
 | Đầu vào | Nội dung | Mảnh/bộ | Trần diện tích | n | Vải dùng |
 |---|---|---|---|---|---|
 | `statement_example` | ví dụ trong đề: 2 chữ nhật 60 × 80, 1 hình tròn r = 50 | 3 | 515,6 | 440 | 85,3% |
 | `small_set_7500` | vuông 40 mm, tam giác vuông cạnh 40 mm | 2 | 3750 | **3295** (v8 3208) | 87,9% |
 | `one_circle_7000` | 1 hình tròn r = 20 | 1 | 7162 | 5157 | 72,0% |
-| `circles` | 6 hình tròn r = 30-150 | 6 | 72,3 | 61 (v8 60) | 84,3% |
-| `pants_circles` | `set_000000` thêm 3 hình tròn | 15 | 32,0 | 27 | 84,3% |
+| `circles` | 6 hình tròn r = 30-150 | 6 | 72,3 | **61** (v8 60) | 84,3% |
+| `pants_circles` | `set_000000` thêm 3 hình tròn | 15 | 32,0 | **28** (v8 27) | 87,4% |
 | `collinear` | đa giác có đỉnh thẳng hàng | 4 | 71,8 | 67 | 93,4% |
 | `max40_types30` | 30 loại, 40 mảnh/bộ | 40 | 14,5 | 11 | 76,1% |
 | `v256_negative` | hình sao 256 đỉnh, toạ độ âm | 8 | 54,1 | 32 | 59,1% |
@@ -608,13 +613,14 @@ chạy lại với v9 (hợp lệ, ≤ 107,3 giây); 13 đầu vào còn lại l
 | `too_large` | mảnh 6300 × 20, dài hơn đường chéo tấm vải | 2 | 71,4 | 0 (đúng) | 0% |
 | `scale040_000250` | `set_000250` thu nhỏ 0,4 lần | 27 | 262,5 | 215 | 81,9% |
 | `scale050_000150` | `set_000150` × 0,5 | 30 | 43,2 | 35 | 81,0% |
-| `scale060_000000` | `set_000000` × 0,6 | 12 | 99,6 | 85 | 85,3% |
+| `scale060_000000` | `set_000000` × 0,6 | 12 | 99,6 | **86** (v8 85) | 86,3% |
 | `scale150_000300` | `set_000300` × 1,5 | 31 | 9,7 | 8 | 82,2% |
 | `scale250_000700` | `set_000700` × 2,5 | 11 | 5,6 | 4 | 71,5% |
 | `scale400_000000` | `set_000000` × 4 | 12 | 2,2 | 1 | 44,6% |
 
-\- Cả 18 đầu vào đều hợp lệ và ≤ 110 giây kể cả khởi động Python. Lâu nhất là 109,9 giây, với 6416 mảnh trên tấm vải.\
-\- Mảnh quần thu nhỏ (×0,4 đến ×0,6, tới ~5800 mảnh) vẫn dùng 81-85% vải như bộ train.\
+\- Cả 18 đầu vào đều hợp lệ. Lâu nhất là 107,3 giây với v9 (v8: 109,9 giây), kể cả khởi động Python.\
+\- v9 hơn v8 ở 4 đầu vào, không kém ở đầu vào nào.\
+\- Mảnh quần thu nhỏ (×0,4 đến ×0,6, tới ~5800 mảnh) vẫn dùng 81-86% vải như bộ train.\
 \- Mảnh phóng to (×2,5, ×4) chỉ còn vài bộ trên tấm vải; thêm 1 bộ nữa cần ~90% vải, nên mất nhiều vì làm tròn.\
 \- Dải dài 3000 mm chỉ dùng 42% vải, vì khối nào cũng dài ≥ 2600 mm. Hiếm với rập quần nên để lại.
 
@@ -649,11 +655,16 @@ solver trả kết quả ở giây ~44. Đo 10 bộ (`set_000000` … `set_00090
 | 6 luồng, 1 lượt × 4 (v8 cũ) | 213 | 6/10 bộ dừng ở giây ~44 |
 | 6 luồng, 2 × 3 | 215 | |
 | 6 luồng, 3 × 2 | 216 | |
-| 6 luồng, bản sửa (tự chọn 3 × 2) | **216** | đủ ~105 giây mọi bộ |
+| 6 luồng, bản sửa (tự chọn 3 × 2) | 216 | đủ ~105 giây mọi bộ |
 | 20 luồng, 5 × 4 (máy đo) | 218 | |
+| **v9**, 6 luồng (3 × 2) | **221** | ≤ 104,4 giây |
+| **v9**, 20 luồng (5 × 4) | **221** | cùng số bộ với 6 luồng ở cả 10 bộ đề |
 
 Sửa: mỗi lượt bớt luồng để luôn có ≥ 3 lượt song song (20 luồng vẫn 5 × 4); và khi pha 2 bí, solver xếp thêm các cỡ khối
-chưa thử thay vì dừng. Với chỉ 1 luồng, `set_000000` và `set_000400` được 30 và 31 bộ (20 luồng: 30 và 32).
+chưa thử thay vì dừng. Với chỉ 1 luồng, v8 được 30 và 31 bộ ở `set_000000` và `set_000400` (20 luồng: 30 và 32).
+
+v9 với 6 luồng hơn v8 với 6 luồng ở 5/10 bộ đề, không kém ở bộ nào. Đây là giả lập: giới hạn 6 luồng trên máy đo, nên máy thật có
+nhân chậm hơn vẫn có thể được ít bộ hơn.
 
 #### Khi không có sparrow
 
