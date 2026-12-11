@@ -1,8 +1,8 @@
 diff --git a/cli/src/args.rs b/cli/src/args.rs
-index 60ae266..4d52b91 100644
+index 60ae266..d42d04f 100644
 --- a/cli/src/args.rs
 +++ b/cli/src/args.rs
-@@ -31,6 +31,34 @@ pub struct MainCli {
+@@ -31,6 +31,46 @@ pub struct MainCli {
      /// Number of worker threads used by the separator
      #[arg(long)]
      pub workers: Option<NonZeroUsize>,
@@ -27,6 +27,18 @@ index 60ae266..4d52b91 100644
 +    #[arg(long, num_args = 2, value_names = ["STRIKES", "ITERATIONS"], help = "Compression effort per step (default 5 100)")]
 +    pub patience: Option<Vec<usize>>,
 +
++    /// Samples per move: whole container, around the item, refined by coordinate descent
++    #[arg(long, num_args = 3, value_names = ["CONTAINER", "FOCUSSED", "DESCENTS"], help = "Samples per move (default 50 25 3)")]
++    pub samples: Option<Vec<usize>>,
++
++    /// Exploration phase: give up on a width after this many strikes of this many iterations without progress
++    #[arg(long, num_args = 2, value_names = ["STRIKES", "ITERATIONS"], help = "Exploration effort per width (default 3 200)")]
++    pub expl_patience: Option<Vec<usize>>,
++
++    /// Exploration phase: relative shrink step after a feasible width
++    #[arg(long, help = "Exploration shrink step (default 0.001)")]
++    pub expl_step: Option<f32>,
++
 +    /// Warm starts only: compress the strip in this many windows at once (--workers threads each)
 +    #[arg(long, help = "Warm starts: compress the strip in N parallel windows, --workers threads each")]
 +    pub windows: Option<NonZeroUsize>,
@@ -37,7 +49,7 @@ index 60ae266..4d52b91 100644
  }
  
  impl MainCli {
-@@ -45,5 +73,35 @@ impl MainCli {
+@@ -45,5 +85,50 @@ impl MainCli {
              config.expl_cfg.separator_config.n_workers = workers.get();
              config.cmpr_cfg.separator_config.n_workers = workers.get();
          }
@@ -65,6 +77,21 @@ index 60ae266..4d52b91 100644
 +            });
 +            config.cmpr_cfg.separator_config.strike_limit = 1;
 +            config.cmpr_cfg.separator_config.iter_no_imprv_limit = 10;
++        }
++        if let Some(n) = &self.samples {
++            warn!("[MAIN] overriding samples per move: {n:?}");
++            let sc = sparrow::sample::search::SampleConfig { n_container_samples: n[0], n_focussed_samples: n[1], n_coord_descents: n[2] };
++            config.expl_cfg.separator_config.sample_config = sc;
++            config.cmpr_cfg.separator_config.sample_config = sc;
++        }
++        if let Some(p) = &self.expl_patience {
++            warn!("[MAIN] overriding exploration patience: {} strikes of {} iterations", p[0], p[1]);
++            config.expl_cfg.separator_config.strike_limit = p[0];
++            config.expl_cfg.separator_config.iter_no_imprv_limit = p[1];
++        }
++        if let Some(x) = self.expl_step {
++            warn!("[MAIN] overriding exploration shrink step: {x}");
++            config.expl_cfg.shrink_step = x;
 +        }
 +        if let Some(p) = &self.patience {
 +            warn!("[MAIN] overriding compression patience: {} strikes of {} iterations", p[0], p[1]);
