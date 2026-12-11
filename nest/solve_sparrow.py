@@ -1,6 +1,6 @@
 """Solvers that drive sparrow.
 
-solve()        v9, block packing (see nest/blocks.py) aimed at one more set.
+solve()        v10, block packing (see nest/blocks.py) aimed at one more set.
 solve_strip()  v5, whole-fabric racing scheduler with two kinds of warm start:
 
 1. A short greedy pass (blf) sets a floor: the answer is never worse.
@@ -252,12 +252,16 @@ SEAM_SPREAD = 0.3          # mm more at every seam of a whole-strip warm start: 
 WHOLE_MAX_PIECES = 1200    # bigger strips take too much memory and time per step; phase B squeezes blocks instead
 WHOLE_STOP_SECONDS = 2     # whole-strip runs watch the clock, but end with a merge and writing the answer
 PROMPT_STOP_SECONDS = 1    # OVERSHOOT_SECONDS for a sparrow that watches the clock (the one with windows)
+BLOCK_OPTIONS = ("--expl-patience", "1", "50")    # sparrow's 3 strikes x 200 iterations suit 20 min runs: in 60 s
+                           # it gives up on a width, and shakes the layout up, only once
+BLOCK_OPTIONS_FINENESS = 20    # ... but pieces smaller than in any training set (at most 19.1) need sparrow's own
+                           # patience: 40 mm squares and triangles 3170 and 3317 sets with 1 x 50, else 3268 and 3325
 
 
 def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
           baseline_seconds=BASELINE_SECONDS, workers_each=WORKERS_EACH, trace=None,
           on_place=None, on_solution=None):
-    """v9, block packing aimed at one more set. Returns (solution, n); time_limit is the wall-clock budget.
+    """v10, block packing aimed at one more set. Returns (solution, n); time_limit is the wall-clock budget.
 
     1. greedy floor (blf), on the main thread while phase A runs;
     2. phase A: one sparrow run per block size m (m sets in the shortest strip), in parallel; spare slots
@@ -294,7 +298,9 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     running = {}      # SparrowJob -> m
     broken = []       # why sparrow could not start, if it could not
     launched = [0]    # sparrow runs started
-    windows = sb.supports_windows()                              # our newest sparrow patch?
+    windows = sb.supports("--windows")                           # sparrow built from our v9 patch?
+    usual_pieces = bk.fineness(inst) <= BLOCK_OPTIONS_FINENESS
+    block_options = BLOCK_OPTIONS if usual_pieces and sb.supports(BLOCK_OPTIONS[0]) else ()
     overshoot = PROMPT_STOP_SECONDS if windows else OVERSHOOT_SECONDS
     try_whole = windows and cap * inst.pieces_per_set <= WHOLE_MAX_PIECES
     whole = {}        # set count -> length its whole strip was squeezed to
@@ -305,7 +311,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
             return False
         ext = sb.to_ext(inst, m, sep, name=f"b{m}")
         try:
-            job = sb.SparrowJob(ext, secs, workers_each, next(seeds), warm, target)
+            job = sb.SparrowJob(ext, secs, workers_each, next(seeds), warm, target, extra=block_options)
         except OSError as e:     # no sparrow binary (it is built from source, not in the repo) or not runnable
             broken.append(e)
             return False

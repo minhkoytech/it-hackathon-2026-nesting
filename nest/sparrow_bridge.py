@@ -5,19 +5,55 @@ into a strip of height W, then keep as many complete sets as lie fully within x 
 sparrow works in 32-bit floats, so we request a slightly larger separation than the 1 mm gap and
 rebuild every output vertex from the original float64 input; the checker has the final word.
 """
+import ctypes
 import json
 import math
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
 from .geometry import GAP
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-SPARROW_EXE = os.path.join(ROOT, "engines", "sparrow", "target", "release", "sparrow.exe")
+PLAIN_EXE = os.path.join(ROOT, "engines", "sparrow", "target", "release", "sparrow.exe")
+SIMD_EXE = os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", "sparrow.exe")   # ~1.7x faster, needs AVX2
 CIRCLE_SIDES = 64
+
+_help = {}       # binary -> its --help text
+
+
+def supports(option, exe=None):
+    """True if the sparrow binary runs here and knows this option (binaries built from an older patch may not)."""
+    exe = exe or SPARROW_EXE
+    if exe not in _help:
+        try:
+            _help[exe] = subprocess.run([exe, "--help"], capture_output=True, timeout=10).stdout.decode(errors="replace")
+        except (OSError, subprocess.TimeoutExpired):
+            _help[exe] = ""
+    return option in _help[exe].split()
+
+
+def _has_avx2():
+    if sys.platform == "win32":
+        return bool(ctypes.windll.kernel32.IsProcessorFeaturePresent(40))    # PF_AVX2_INSTRUCTIONS_AVAILABLE
+    try:
+        with open("/proc/cpuinfo") as f:
+            return " avx2 " in f.read().replace("\n", " ")
+    except OSError:
+        return False
+
+
+def _default_exe():
+    """The SIMD build if it is there, up to date and this CPU can run it; else the plain build."""
+    if os.path.exists(SIMD_EXE) and _has_avx2() and supports("--expl-patience", SIMD_EXE):
+        return SIMD_EXE
+    return PLAIN_EXE
+
+
+SPARROW_EXE = _default_exe()
 
 
 def _shape(pt):
@@ -59,21 +95,6 @@ def to_ext(inst, n, separation, name="inst", rotation="continuous"):
         items.append({"id": ti, "demand": pt.quantity * n, "orientation": {"rotation": rot},
                       "shape": {"type": "simple_polygon", "data": _shape(pt)}})
     return {"name": name, "min_item_separation": separation, "strip_height": inst.W, "items": items}
-
-
-_windows_support = {}       # binary -> does it know --windows?
-
-
-def supports_windows(exe=None):
-    """True if the sparrow binary has our parallel windows (binaries built from an older patch do not)."""
-    exe = exe or SPARROW_EXE
-    if exe not in _windows_support:
-        try:
-            out = subprocess.run([exe, "--help"], capture_output=True, timeout=10).stdout
-            _windows_support[exe] = b"--windows" in out
-        except (OSError, subprocess.TimeoutExpired):
-            _windows_support[exe] = False
-    return _windows_support[exe]
 
 
 class SparrowJob:
