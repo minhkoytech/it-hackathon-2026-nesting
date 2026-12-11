@@ -7,7 +7,8 @@ slot); reports the best and the median block width as excess over the best width
 Configs: base (80% exploration), e40 / e60 / e90 (exploration share), nosimpl (--simpl-tolerance 0), noconc
 (--concavity-cutoff 0), raw (both off); rotations instead of free rotation: d4 (quarter turns), d8 (every 45
 degrees), aligned / aligned1 (the 2 / 1 longest edges laid along the fabric, in quarter turns); simd (the
-binary built with --features simd and -C target-cpu=x86-64-v3 into target-v3, see README).
+binary built with --features simd and -C target-cpu=x86-64-v3 into target-v3, see README); NAME=OPTIONS (that
+binary with more options, e.g. "p1x50=--expl-patience 1 50").
 Usage: python scripts/tune_sparrow_cfg.py --cases set_000000:3 set_000450:4 --time 40
 """
 import argparse
@@ -38,7 +39,18 @@ CONFIGS = {
     "raw": (None, ("--simpl-tolerance", "0", "--concavity-cutoff", "0")),
     "simd": (None, ()),
 }
-EXES = {"simd": os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", "sparrow.exe")}
+SIMD_EXE = os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", "sparrow.exe")
+EXES = {"simd": SIMD_EXE}
+
+
+def parse_config(text):
+    """name=options: the SIMD binary with extra options, e.g. "p1x50=--expl-patience 1 50"."""
+    if "=" in text:
+        name, options = text.split("=", 1)
+        CONFIGS[name] = (None, tuple(options.split()))
+        EXES[name] = SIMD_EXE
+        return name
+    return text
 
 
 def widths(inst, m, cfg, seconds, slots, workers, seed):
@@ -60,6 +72,7 @@ def main():
     ap.add_argument("--slots", type=int, default=5)
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
+    a.configs = [parse_config(c) for c in a.configs]
     best_x = {c: [] for c in a.configs}
     med_x = {c: [] for c in a.configs}
     for case in a.cases:
