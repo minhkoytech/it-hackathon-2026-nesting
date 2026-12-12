@@ -1,8 +1,8 @@
 diff --git a/cli/src/args.rs b/cli/src/args.rs
-index 60ae266..d42d04f 100644
+index 60ae266..f65871c 100644
 --- a/cli/src/args.rs
 +++ b/cli/src/args.rs
-@@ -31,6 +31,46 @@ pub struct MainCli {
+@@ -31,6 +31,50 @@ pub struct MainCli {
      /// Number of worker threads used by the separator
      #[arg(long)]
      pub workers: Option<NonZeroUsize>,
@@ -39,6 +39,10 @@ index 60ae266..d42d04f 100644
 +    #[arg(long, help = "Exploration shrink step (default 0.001)")]
 +    pub expl_step: Option<f32>,
 +
++    /// Constants of the search that have no option of their own, see src/tune.rs
++    #[arg(long, value_name = "NAME=VALUE,...", help = "Change constants of the search (names in src/tune.rs)")]
++    pub tune: Option<String>,
++
 +    /// Warm starts only: compress the strip in this many windows at once (--workers threads each)
 +    #[arg(long, help = "Warm starts: compress the strip in N parallel windows, --workers threads each")]
 +    pub windows: Option<NonZeroUsize>,
@@ -49,7 +53,7 @@ index 60ae266..d42d04f 100644
  }
  
  impl MainCli {
-@@ -45,5 +85,50 @@ impl MainCli {
+@@ -45,5 +89,57 @@ impl MainCli {
              config.expl_cfg.separator_config.n_workers = workers.get();
              config.cmpr_cfg.separator_config.n_workers = workers.get();
          }
@@ -97,6 +101,13 @@ index 60ae266..d42d04f 100644
 +            warn!("[MAIN] overriding compression patience: {} strikes of {} iterations", p[0], p[1]);
 +            config.cmpr_cfg.separator_config.strike_limit = p[0];
 +            config.cmpr_cfg.separator_config.iter_no_imprv_limit = p[1];
++        }
++        if let Some(spec) = &self.tune {
++            warn!("[MAIN] changing constants of the search: {spec}");
++            if let Err(e) = sparrow::tune::apply(spec, config) {
++                eprintln!("--tune: {e}");
++                std::process::exit(2);
++            }
 +        }
      }
  }
@@ -146,6 +157,18 @@ index 98c1cfb..749e67f 100644
          separator_config: SeparatorConfig {
              iter_no_imprv_limit: 100,
              strike_limit: 5,
+diff --git a/src/lib.rs b/src/lib.rs
+index 4941f07..5abdc50 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -11,6 +11,7 @@ pub mod quantify;
+ pub mod sample;
+ pub mod util;
+ pub mod config;
++pub mod tune;
+ pub mod eval;
+ pub mod consts;
+ 
 diff --git a/src/optimizer/compress.rs b/src/optimizer/compress.rs
 index 65d4894..6b4885a 100644
 --- a/src/optimizer/compress.rs
@@ -162,10 +185,32 @@ index 65d4894..6b4885a 100644
              None => {
                  info!("[CMPR] failed at {:.3}%", step * 100.0);
 diff --git a/src/optimizer/explore.rs b/src/optimizer/explore.rs
-index fab6e2e..10f50ad 100644
+index fab6e2e..5fd6d98 100644
 --- a/src/optimizer/explore.rs
 +++ b/src/optimizer/explore.rs
-@@ -47,6 +47,10 @@ pub fn exploration_phase(sep: &mut Separator, sol_listener: &mut impl SolutionLi
+@@ -2,6 +2,7 @@ use crate::config::ExplorationConfig;
+ use crate::optimizer::separator::{Separator, SeparatorConfig};
+ use crate::sample::uniform_sampler::convert_sample_to_closest_feasible;
+ use crate::util::listener::{ReportType, SolutionListener};
++use crate::tune::tune;
+ use crate::util::terminator::Terminator;
+ use crate::FMT;
+ use float_cmp::approx_eq;
+@@ -11,11 +12,13 @@ use jagua_rs::collision_detection::hazards::BasicHazardEntity;
+ use jagua_rs::collision_detection::hazards::filter::NoFilter;
+ use jagua_rs::entities::{Layout, PItemKey};
+ use jagua_rs::geometry::geo_traits::CollidesWith;
++use jagua_rs::geometry::DTransformation;
+ use jagua_rs::probs::spp::entities::SPSolution;
+ use jagua_rs::Instant;
+ use log::{debug, info, warn};
+ use ordered_float::OrderedFloat;
+ use rand::prelude::{Distribution, IteratorRandom};
++use rand::RngExt;
+ use rand_distr::Normal;
+ use std::cmp::Reverse;
+ 
+@@ -47,6 +50,10 @@ pub fn exploration_phase(sep: &mut Separator, sol_listener: &mut impl SolutionLi
                  feasible_sols.push(local_best.0.clone());
                  sol_listener.report(ReportType::ExplFeas, &local_best.0);
              }
@@ -176,6 +221,117 @@ index fab6e2e..10f50ad 100644
              // Shrink the strip width and clear the infeasible solution pool
              let next_width = current_width * (1.0 - config.shrink_step);
              if next_width < width_lower_bound || next_width >= current_width {
+@@ -88,7 +95,7 @@ pub fn exploration_phase(sep: &mut Separator, sol_listener: &mut impl SolutionLi
+ 
+             // Rollback to this solution and disrupt it.
+             sep.rollback(selected_sol, None);
+-            disrupt_solution(sep, config);
++            disrupt_solution(sep, config.large_item_ch_area_cutoff_percentile);
+         }
+     }
+ 
+@@ -99,7 +106,10 @@ pub fn exploration_phase(sep: &mut Separator, sol_listener: &mut impl SolutionLi
+     feasible_sols
+ }
+ 
+-fn disrupt_solution(sep: &mut Separator, config: &ExplorationConfig) {
++/// Swaps two large items; if the separator has a window, only items inside it take part.
++pub fn disrupt_solution(sep: &mut Separator, large_item_ch_area_cutoff_percentile: f32) {
++    let (window, strip_width) = (sep.window, sep.prob.strip_width());
++    let free = |dt: DTransformation| window.is_none_or(|w| w.contains(dt.translation().0, strip_width));
+     if sep.prob.layout().placed_items().len() < 2 {
+         warn!("[DSRP] cannot disrupt solution with less than 2 items");
+         return;
+@@ -120,7 +130,7 @@ fn disrupt_solution(sep: &mut Separator, config: &ExplorationConfig) {
+         .map(|(item, quantity)| item.shape_cd().surrogate().convex_hull_area * (*quantity as f32))
+         .sum();
+ 
+-    let cutoff_threshold_area = total_convex_hull_area * config.large_item_ch_area_cutoff_percentile;
++    let cutoff_threshold_area = total_convex_hull_area * large_item_ch_area_cutoff_percentile;
+ 
+     // Sort items by convex hull area in descending order.
+     let sorted_items_by_ch_area = sep
+@@ -147,17 +157,33 @@ fn disrupt_solution(sep: &mut Separator, config: &ExplorationConfig) {
+         }
+     }
+ 
++    // Sometimes turn one large item upside down instead of swapping two
++    if tune().flip > 0.0 && sep.rng.random_range(0.0..1.0) < tune().flip {
++        let picked = sep.prob.layout().placed_items().iter()
++            .filter(|(_, pi)| pi.shape().surrogate().convex_hull_area >= ch_area_cutoff && free(pi.d_transf()))
++            .choose(&mut sep.rng)
++            .map(|(pk, pi)| (pk, pi.d_transf(), pi.shape().bbox(), pi.item().idx()));
++        if let Some((pk, dt, bbox, idx)) = picked {
++            let (cx, cy) = ((bbox.x_min + bbox.x_max) / 2.0, (bbox.y_min + bbox.y_max) / 2.0);
++            let turned = dt.compose().translate((-cx, -cy)).rotate(std::f32::consts::PI).translate((cx, cy)).decompose();
++            let turned = convert_sample_to_closest_feasible(turned, sep.prob.layout().placed_items()[pk].item());
++            log::log!(if window.is_none() { log::Level::Info } else { log::Level::Debug }, "[EXPL] disrupting by turning a large item (id: {idx})");
++            sep.move_item(pk, turned);
++            return;
++        }
++    }
++
+     // Step 2: Select two 'large' items and 'swap' them.
+ 
+     let large_items = sep.prob.layout().placed_items().iter()
+-        .filter(|(_, pi)| pi.shape().surrogate().convex_hull_area >= ch_area_cutoff);
++        .filter(|(_, pi)| pi.shape().surrogate().convex_hull_area >= ch_area_cutoff && free(pi.d_transf()));
+ 
+     //Choose a first item with a large enough convex hull
+-    let (pk1, pi1) = large_items.clone().choose(&mut sep.rng).expect("[DSRP] failed to choose first item");
++    let Some((pk1, pi1)) = large_items.clone().choose(&mut sep.rng) else { return };
+ 
+     //Choose a second item with a large enough convex hull and different enough from the first.
+     //If no such item is found, choose a random one.
+-    let (pk2, pi2) = large_items.clone()
++    let Some((pk2, pi2)) = large_items.clone()
+         .filter(|(_, pi)|
+             // Ensure the second item is different from the first
+             !approx_eq!(f32, pi.shape().area(),pi1.shape().area(), epsilon = pi1.shape().area() * 0.01) &&
+@@ -166,10 +192,10 @@ fn disrupt_solution(sep: &mut Separator, config: &ExplorationConfig) {
+         .choose(&mut sep.rng)
+         .or_else(|| {
+             sep.prob.layout().placed_items().iter()
+-                .filter(|(pk, _)| *pk != pk1) // Ensure the second item is not the same as the first
++                .filter(|(pk, pi)| *pk != pk1 && free(pi.d_transf())) // Ensure the second item is not the same as the first
+                 .choose(&mut sep.rng)
+         }) // As a fallback, choose any item
+-        .expect("[EXPL] failed to choose second item for disruption");
++        else { return };
+ 
+     // Step 3: Swap the two items' positions in the layout.
+ 
+@@ -180,7 +206,7 @@ fn disrupt_solution(sep: &mut Separator, config: &ExplorationConfig) {
+     let dt1_new = convert_sample_to_closest_feasible(dt2_old, pi1.item());
+     let dt2_new = convert_sample_to_closest_feasible(dt1_old, pi2.item());
+ 
+-    info!("[EXPL] disrupting by swapping two large items (id: {} <-> {})", pi1.item().idx(), pi2.item().idx());
++    log::log!(if window.is_none() { log::Level::Info } else { log::Level::Debug }, "[EXPL] disrupting by swapping two large items (id: {} <-> {})", pi1.item().idx(), pi2.item().idx());
+ 
+     let pk1 = sep.move_item(pk1, dt1_new);
+     let pk2 = sep.move_item(pk2, dt2_new);
+@@ -205,7 +231,9 @@ fn disrupt_solution(sep: &mut Separator, config: &ExplorationConfig) {
+ 
+             //Ensure the sure the new position is feasible
+             let new_feasible_dt = convert_sample_to_closest_feasible(new_dt, c1_pi.item());
+-            sep.move_item(c1_pk, new_feasible_dt);
++            if free(c1_pi.d_transf()) && free(new_feasible_dt) {
++                sep.move_item(c1_pk, new_feasible_dt);
++            }
+         }
+     }
+ 
+@@ -223,7 +251,9 @@ fn disrupt_solution(sep: &mut Separator, config: &ExplorationConfig) {
+ 
+             //make sure the new position is feasible
+             let new_feasible_dt = convert_sample_to_closest_feasible(new_dt, c2_pi.item());
+-            sep.move_item(c2_pk, new_feasible_dt);
++            if free(c2_pi.d_transf()) && free(new_feasible_dt) {
++                sep.move_item(c2_pk, new_feasible_dt);
++            }
+         }
+     }
+ }
 diff --git a/src/optimizer/lbf.rs b/src/optimizer/lbf.rs
 index bb81d6f..29515da 100644
 --- a/src/optimizer/lbf.rs
@@ -229,15 +385,20 @@ index 4fb66f0..7444850 100644
      // Start the compression phase from the final solution from the exploration phase
      sol_listener.report_phase(OptimizationPhase::Compression);
 diff --git a/src/optimizer/separator.rs b/src/optimizer/separator.rs
-index 5f1121a..5c0967e 100644
+index 5f1121a..e00a0de 100644
 --- a/src/optimizer/separator.rs
 +++ b/src/optimizer/separator.rs
-@@ -1,3 +1,4 @@
+@@ -1,7 +1,9 @@
 +use crate::optimizer::windows::Window;
  use crate::optimizer::worker::{SepStats, SeparatorWorker};
  use crate::optimizer::Terminator;
  use crate::quantify::tracker::{CTSnapshot, CollisionTracker};
-@@ -35,6 +36,8 @@ pub struct Separator {
+ use crate::sample::search::SampleConfig;
++use crate::tune::tune;
+ use crate::util::assertions::tracker_matches_layout;
+ use crate::util::listener::{ReportType, SeparationProgress, SeparationResult, SolutionListener};
+ use crate::FMT;
+@@ -35,6 +37,8 @@ pub struct Separator {
      pub workers: Vec<SeparatorWorker>,
      pub config: SeparatorConfig,
      pub thread_pool: Option<ThreadPool>,
@@ -246,7 +407,7 @@ index 5f1121a..5c0967e 100644
  }
  
  impl Separator {
-@@ -46,6 +49,7 @@ impl Separator {
+@@ -46,6 +50,7 @@ impl Separator {
                  ct: ct.clone(),
                  rng: Xoshiro256PlusPlus::seed_from_u64(rng.random()),
                  sample_config: config.sample_config,
@@ -254,7 +415,7 @@ index 5f1121a..5c0967e 100644
              }).collect();
  
          let pool = if cfg!(target_arch = "wasm32") {
-@@ -64,9 +68,15 @@ impl Separator {
+@@ -64,9 +69,15 @@ impl Separator {
              workers,
              config,
              thread_pool: pool,
@@ -270,7 +431,7 @@ index 5f1121a..5c0967e 100644
      /// Algorithm 9 from https://doi.org/10.48550/arXiv.2509.13329
      pub fn separate(&mut self, term: &impl Terminator, sol_listener: &mut impl SolutionListener) -> (SPSolution, CTSnapshot) {
          let mut min_loss_sol = (self.prob.save(), self.ct.save());
-@@ -89,7 +99,8 @@ impl Separator {
+@@ -89,7 +100,8 @@ impl Separator {
              let initial_strike_loss = self.ct.get_total_loss();
              debug!("[SEP] [s:{n_strikes},i:{n_iter}]     init_l: {}",FMT().fmt2(initial_strike_loss));
  
@@ -280,7 +441,25 @@ index 5f1121a..5c0967e 100644
                  let (loss_before, w_loss_before) = (self.ct.get_total_loss(), self.ct.get_total_weighted_loss(),);
                  sep_stats += self.move_items_multi();
                  let (loss, w_loss) = (self.ct.get_total_loss(), self.ct.get_total_weighted_loss(),);
-@@ -268,6 +279,7 @@ impl Separator {
+@@ -107,7 +119,7 @@ impl Separator {
+                     //Not all collisions are resolved, but we found a new 'best' solution
+                     log!(self.config.log_level,"[SEP] [s:{n_strikes},i:{n_iter}] (*) min_l: {}",FMT().fmt2(loss));
+                     sol_listener.report(ReportType::ExplImproving, &self.prob.save());
+-                    if loss < min_loss * 0.98 {
++                    if loss < min_loss * tune().progress {
+                         //Reset the `iter_no_improvement` counter if the best solution is a substantial improvement
+                         n_iter_no_improvement = 0;
+                     }
+@@ -124,7 +136,7 @@ impl Separator {
+                 n_iter += 1;
+             }
+ 
+-            if initial_strike_loss * 0.98 <= min_loss {
++            if initial_strike_loss * tune().progress <= min_loss {
+                 // No substantial improvement during this attempt, add a strike
+                 n_strikes += 1;
+             } else {
+@@ -268,6 +280,7 @@ impl Separator {
                  ct: self.ct.clone(),
                  rng: Xoshiro256PlusPlus::seed_from_u64(self.rng.random()),
                  sample_config: self.config.sample_config,
@@ -290,10 +469,10 @@ index 5f1121a..5c0967e 100644
          debug!("[SEP] changed strip width to {:.3}", new_width);
 diff --git a/src/optimizer/windows.rs b/src/optimizer/windows.rs
 new file mode 100644
-index 0000000..dc0c5e7
+index 0000000..e5365e6
 --- /dev/null
 +++ b/src/optimizer/windows.rs
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,266 @@
 +//! Compression of a long strip in several windows at once.
 +//!
 +//! The normal compression step cuts the strip at a random x, moves everything right of the cut to the left and
@@ -303,7 +482,9 @@ index 0000000..dc0c5e7
 +//! are added up in one layout, the few collisions between items on both sides of a border are separated, and the
 +//! next round starts with other borders.
 +use crate::config::CompressionConfig;
++use crate::optimizer::explore::disrupt_solution;
 +use crate::optimizer::separator::{Separator, SeparatorConfig};
++use crate::tune::tune;
 +use crate::util::listener::{DummySolListener, ReportType, SolutionListener};
 +use crate::util::terminator::{BasicTerminator, Terminator};
 +use itertools::Itertools;
@@ -343,11 +524,8 @@ index 0000000..dc0c5e7
 +
 +/// Cuts stay this share of the window away from its borders, so that few items move near a border.
 +const BORDER_MARGIN: f32 = 0.15;
-+/// First, smallest and largest step, relative to the typical item size (square root of the mean item area).
++/// First step, relative to the typical item size (square root of the mean item area).
 +const STEP_INIT: f32 = 0.01;
-+const STEP_RANGE: (f32, f32) = (0.0002, 0.05);
-+const STEP_UP: f32 = 1.3;
-+const STEP_DOWN: f32 = 0.6;
 +/// Relative stretches tried on a warm start that collides.
 +const STRETCH: [f32; 5] = [0.0, 0.0005, 0.001, 0.002, 0.005];
 +/// mm given back at every border when the merged layout cannot be separated.
@@ -484,7 +662,7 @@ index 0000000..dc0c5e7
 +    let mut best = prob.save();
 +    let mut sep = Separator::new(prob, rng, sep_config);
 +    sep.set_window(Some(win));
-+    let (mut ok, mut failed) = (0, 0);
++    let (mut ok, mut failed, mut swapped) = (0, 0, 0);
 +    while !term.kill() {
 +        let width = best.strip_width();
 +        let (from, to) = win.range(width);
@@ -497,16 +675,32 @@ index 0000000..dc0c5e7
 +        if sep.change_strip_width(width, Some(f32::MAX)).is_err() { break; }
 +        sep.rollback(&best, None);
 +        let cut = sep.rng.random_range(lo..hi);
++        if tune().w_swap > 0.0 && sep.rng.random_range(0.0..1.0) < tune().w_swap {
++            // a cut without pushing harder cannot change which items are neighbours: swap two large ones as well
++            if sep.change_strip_width(width - tune().w_swap_step * item_size, Some(cut)).is_err() { break; }
++            disrupt_solution(&mut sep, tune().w_swap_cut);
++            sep.config.iter_no_imprv_limit = tune().w_swap_iters as usize;
++            let (sol, loss) = sep.separate(&term, &mut DummySolListener);
++            sep.config.iter_no_imprv_limit = sep_config.iter_no_imprv_limit;
++            if loss.get_total_loss() == 0.0 {
++                best = sol;
++                swapped += 1;
++            }
++            continue;
++        }
 +        if sep.change_strip_width(width - *step, Some(cut)).is_err() { break; }
 +        let (sol, loss) = sep.separate(&term, &mut DummySolListener);
 +        if loss.get_total_loss() == 0.0 {
 +            best = sol;
 +            ok += 1;
-+            *step = (*step * STEP_UP).min(item_size * STEP_RANGE.1);
++            *step = (*step * tune().w_up).min(item_size * tune().w_step_max);
 +        } else if !term.kill() {
 +            failed += 1;
-+            *step = (*step * STEP_DOWN).max(item_size * STEP_RANGE.0);
++            *step = (*step * tune().w_down).max(item_size * tune().w_step_min);
 +        }
++    }
++    if swapped > 0 {
++        info!("[WIN] {swapped} swaps of large items");
 +    }
 +    (best, ok, failed, sep.total_evals)
 +}
@@ -598,11 +792,99 @@ index c5179e9..267b06d 100644
              }
          }
          SepStats { total_moves, total_evals }
+diff --git a/src/quantify/mod.rs b/src/quantify/mod.rs
+index 492bc88..1fd81ae 100644
+--- a/src/quantify/mod.rs
++++ b/src/quantify/mod.rs
+@@ -1,4 +1,4 @@
+-use crate::consts::OVERLAP_PROXY_EPSILON_DIAM_RATIO;
++use crate::tune::tune;
+ use crate::quantify::overlap_proxy::overlap_area_proxy;
+ use jagua_rs::geometry::geo_traits::DistanceTo;
+ use jagua_rs::geometry::primitives::{Rect, SPolygon};
+@@ -13,7 +13,7 @@ pub mod simd;
+ /// Algorithm 4 from https://doi.org/10.48550/arXiv.2509.13329
+ #[inline(always)]
+ pub fn quantify_collision_poly_poly(s1: &SPolygon, s2: &SPolygon) -> f32 {
+-    let epsilon = f32::max(s1.diameter(), s2.diameter()) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
++    let epsilon = f32::max(s1.diameter(), s2.diameter()) * tune().eps;
+ 
+     let overlap_proxy = overlap_area_proxy(s1.surrogate(), s2.surrogate(), epsilon) + epsilon.powi(2);
+ 
+diff --git a/src/quantify/simd/mod.rs b/src/quantify/simd/mod.rs
+index 121dfa3..fc7bc36 100644
+--- a/src/quantify/simd/mod.rs
++++ b/src/quantify/simd/mod.rs
+@@ -1,4 +1,4 @@
+-use crate::consts::OVERLAP_PROXY_EPSILON_DIAM_RATIO;
++use crate::tune::tune;
+ use crate::quantify::calc_shape_penalty;
+ use crate::quantify::simd::circles_soa::CirclesSoA;
+ use crate::quantify::simd::overlap_proxy_simd::poles_overlap_area_proxy_simd_bounded;
+@@ -22,7 +22,7 @@ pub fn quantify_collision_poly_poly_simd_bounded(
+     poles2: &CirclesSoA,
+     max_loss: f32,
+ ) -> Option<f32> {
+-    let epsilon = f32::max(s1.diameter(), s2.diameter()) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
++    let epsilon = f32::max(s1.diameter(), s2.diameter()) * tune().eps;
+     let epsilon_sq = epsilon * epsilon;
+     let penalty = calc_shape_penalty(s1, s2);
+     let max_unscaled_overlap = {
+diff --git a/src/quantify/tracker.rs b/src/quantify/tracker.rs
+index aeef915..88fce30 100644
+--- a/src/quantify/tracker.rs
++++ b/src/quantify/tracker.rs
+@@ -1,4 +1,5 @@
+-use crate::consts::{GLS_WEIGHT_DECAY, GLS_WEIGHT_MAX, GLS_WEIGHT_MAX_INC_RATIO, GLS_WEIGHT_MIN_INC_RATIO};
++use crate::consts::GLS_WEIGHT_MAX;
++use crate::tune::tune;
+ use crate::quantify::pair_matrix::PairMatrix;
+ use crate::quantify::{quantify_collision_poly_container, quantify_collision_poly_poly};
+ use crate::util::assertions::tracker_matches_layout;
+@@ -124,11 +125,11 @@ impl CollisionTracker {
+             let multiplier = match e.loss == 0.0 {
+                 true => {
+                     // No collision at the moment, slowly decay the weight back to 1.0
+-                    GLS_WEIGHT_DECAY
++                    tune().gls_decay
+                 },
+                 false => {
+                     // Collision detected, increase the weight based on 'how bad' the collision is relative to the worst collision
+-                    GLS_WEIGHT_MIN_INC_RATIO + (GLS_WEIGHT_MAX_INC_RATIO - GLS_WEIGHT_MIN_INC_RATIO) * (e.loss / max_loss)
++                    tune().gls_min + (tune().gls_max - tune().gls_min) * (e.loss / max_loss)
+                 },
+             };
+             e.weight = (e.weight * multiplier).clamp(1.0, GLS_WEIGHT_MAX);
+diff --git a/src/sample/coord_descent.rs b/src/sample/coord_descent.rs
+index 9bcf032..a1ef1b3 100644
+--- a/src/sample/coord_descent.rs
++++ b/src/sample/coord_descent.rs
+@@ -1,4 +1,4 @@
+-use crate::consts::{CD_STEP_FAIL, CD_STEP_SUCCESS};
++use crate::tune::tune;
+ use crate::eval::sample_eval::{SampleEval, SampleEvaluator};
+ use jagua_rs::geometry::DTransformation;
+ use log::trace;
+@@ -126,7 +126,7 @@ impl CoordinateDescent {
+         }
+ 
+         // Determine the step size multiplier depending on whether the new evaluation is better or worse.
+-        let m = if better { CD_STEP_SUCCESS } else { CD_STEP_FAIL };
++        let m = if better { tune().cd_ok } else { tune().cd_fail };
+ 
+         // Apply the step size multiplier to the relevant steps for the current axis
+         match self.axis {
 diff --git a/src/sample/search.rs b/src/sample/search.rs
-index 01b5b18..c76ffe9 100644
+index 01b5b18..c12e6a3 100644
 --- a/src/sample/search.rs
 +++ b/src/sample/search.rs
-@@ -17,7 +17,7 @@ pub struct SampleConfig {
+@@ -1,4 +1,4 @@
+-use crate::consts::{PRE_REFINE_CD_R_STEPS, PRE_REFINE_CD_TL_RATIOS, SND_REFINE_CD_R_STEPS, SND_REFINE_CD_TL_RATIOS, UNIQUE_SAMPLE_THRESHOLD};
++use crate::tune::tune;
+ use crate::eval::sample_eval::{SampleEval, SampleEvaluator};
+ use crate::sample::best_samples::BestSamples;
+ use crate::sample::coord_descent::{refine_coord_desc, CDConfig};
+@@ -17,10 +17,10 @@ pub struct SampleConfig {
  }
  
  /// Algorithm 6 and Figure 7 from https://doi.org/10.48550/arXiv.2509.13329
@@ -610,7 +892,11 @@ index 01b5b18..c76ffe9 100644
 +pub fn search_placement(l: &Layout, item: &Item, ref_pk: Option<PItemKey>, mut evaluator: impl SampleEvaluator, sample_config: SampleConfig, x_range: Option<(f32, f32)>, rng: &mut impl Rng) -> (Option<(DTransformation, SampleEval)>, usize) {
      let item_min_dim = f32::min(item.shape_cd().bbox().width(), item.shape_cd().bbox().height());
  
-     let mut best_samples = BestSamples::new(sample_config.n_coord_descents, item_min_dim * UNIQUE_SAMPLE_THRESHOLD);
+-    let mut best_samples = BestSamples::new(sample_config.n_coord_descents, item_min_dim * UNIQUE_SAMPLE_THRESHOLD);
++    let mut best_samples = BestSamples::new(sample_config.n_coord_descents, item_min_dim * tune().uniq);
+ 
+     //Create the two uniform samplers, one focussed around the reference placement, one for the whole container
+     let focussed_sampler = match ref_pk {
 @@ -38,7 +38,12 @@ pub fn search_placement(l: &Layout, item: &Item, ref_pk: Option<PItemKey>, mut e
          }
          None => None,
@@ -625,3 +911,136 @@ index 01b5b18..c76ffe9 100644
  
      //Perform the focussed sampling
      if let Some(focussed_sampler) = focussed_sampler {
+@@ -80,10 +85,10 @@ fn prerefine_cd_config(item: &Item) -> CDConfig {
+     let item_min_dim = f32::min(item.shape_cd().bbox().width(), item.shape_cd().bbox().height());
+     let wiggle = item.allowed_orientations().rotations() == &RotationRange::Continuous;
+     CDConfig {
+-        t_step_init: item_min_dim * PRE_REFINE_CD_TL_RATIOS.0,
+-        t_step_limit: item_min_dim * PRE_REFINE_CD_TL_RATIOS.1,
+-        r_step_init: PRE_REFINE_CD_R_STEPS.0,
+-        r_step_limit: PRE_REFINE_CD_R_STEPS.1,
++        t_step_init: item_min_dim * tune().pre_t0,
++        t_step_limit: item_min_dim * tune().pre_t1,
++        r_step_init: tune().pre_r0.to_radians(),
++        r_step_limit: tune().pre_r1.to_radians(),
+         wiggle,
+     }
+ }
+@@ -92,10 +97,10 @@ fn final_refine_cd_config(item: &Item) -> CDConfig {
+     let item_min_dim = f32::min(item.shape_cd().bbox().width(), item.shape_cd().bbox().height());
+     let wiggle = item.allowed_orientations().rotations() == &RotationRange::Continuous;
+     CDConfig {
+-        t_step_init: item_min_dim * SND_REFINE_CD_TL_RATIOS.0,
+-        t_step_limit: item_min_dim * SND_REFINE_CD_TL_RATIOS.1,
+-        r_step_init: SND_REFINE_CD_R_STEPS.0,
+-        r_step_limit: SND_REFINE_CD_R_STEPS.1,
++        t_step_init: item_min_dim * tune().snd_t0,
++        t_step_limit: item_min_dim * tune().snd_t1,
++        r_step_init: tune().snd_r0.to_radians(),
++        r_step_limit: tune().snd_r1.to_radians(),
+         wiggle
+     }
+ }
+diff --git a/src/tune.rs b/src/tune.rs
+new file mode 100644
+index 0000000..7b5b8a3
+--- /dev/null
++++ b/src/tune.rs
+@@ -0,0 +1,97 @@
++//! Constants of the search that can be changed for one run with `--tune name=value,name=value,...`.
++use crate::config::SparrowConfig;
++use std::sync::OnceLock;
++
++macro_rules! tunables {
++    ($($name:ident = $default:expr),* $(,)?) => {
++        #[derive(Debug, Clone, Copy)]
++        pub struct Tune { $(pub $name: f32),* }
++
++        impl Tune {
++            const DEFAULT: Tune = Tune { $($name: $default),* };
++
++            fn set(&mut self, name: &str, value: f32) -> bool {
++                match name {
++                    $(stringify!($name) => self.$name = value,)*
++                    _ => return false,
++                }
++                true
++            }
++        }
++    };
++}
++
++tunables! {
++    flip = 0.0,         // chance that a disruption turns one large item by 180 degrees instead of swapping two
++    progress = 0.98,    // a loss below this share of the best one counts as progress
++    uniq = 0.05,        // samples closer than this share of the item's smallest side are duplicates
++    eps = 0.01,         // softness of the overlap proxy, as a share of the larger diameter
++    gls_max = 2.0, gls_min = 1.2, gls_decay = 0.95,              // growth and decay of the collision weights
++    cd_ok = 1.1, cd_fail = 0.5,                                  // coordinate descent: step multipliers
++    pre_t0 = 0.25, pre_t1 = 0.02, pre_r0 = 5.0, pre_r1 = 1.0,    // first refinement: steps (rotations in degrees)
++    snd_t0 = 0.01, snd_t1 = 0.001, snd_r0 = 0.5, snd_r1 = 0.05,  // final refinement
++    // parallel windows: smallest and largest step as a share of the typical item size, growth after a success and
++    // after a failure; chance of swapping two large items, its step, its patience and what counts as large
++    w_step_min = 0.0002, w_step_max = 0.05, w_up = 1.3, w_down = 0.6,
++    w_swap = 0.0, w_swap_step = 0.001, w_swap_iters = 50.0, w_swap_cut = 0.75,
++}
++
++static TUNE: OnceLock<Tune> = OnceLock::new();
++
++#[inline(always)]
++pub fn tune() -> &'static Tune {
++    TUNE.get_or_init(|| Tune::DEFAULT)
++}
++
++/// Applies `name=value,name=value,...`; call it once, before the optimization starts.
++pub fn apply(spec: &str, config: &mut SparrowConfig) -> Result<(), String> {
++    let mut t = Tune::DEFAULT;
++    for pair in spec.split(',').filter(|s| !s.is_empty()) {
++        let (name, value) = pair.split_once('=').ok_or(format!("'{pair}' is not name=value"))?;
++        let value: f32 = value.parse().map_err(|_| format!("'{value}' is not a number"))?;
++        if !t.set(name, value) && !set_config(config, name, value) {
++            return Err(format!("unknown constant '{name}'"));
++        }
++    }
++    TUNE.set(t).map_err(|_| "the constants are already in use".to_string())
++}
++
++/// Constants that are part of the configuration.
++fn set_config(c: &mut SparrowConfig, name: &str, v: f32) -> bool {
++    let n = v as usize;
++    let some = |v: f32| if v > 0.0 { Some(v) } else { None };
++    let limits = &mut c.cde_config.item_surrogate_config.n_pole_limits;
++    match name {
++        "poles1" => limits[0].0 = n,
++        "poles2" => limits[1].0 = n,
++        "poles3" => limits[2].0 = n,
++        "ff" => c.cde_config.item_surrogate_config.ff_pole_area_ratio = v,
++        "expl_share" => {
++            let total = c.expl_cfg.time_limit + c.cmpr_cfg.time_limit;
++            c.expl_cfg.time_limit = total.mul_f32(v);
++            c.cmpr_cfg.time_limit = total - c.expl_cfg.time_limit;
++        }
++        "expl_strikes" => c.expl_cfg.separator_config.strike_limit = n,
++        "expl_iters" => c.expl_cfg.separator_config.iter_no_imprv_limit = n,
++        "expl_step" => c.expl_cfg.shrink_step = v,
++        "pool_std" => c.expl_cfg.solution_pool_distribution_stddev = v,
++        "large_cut" => c.expl_cfg.large_item_ch_area_cutoff_percentile = v,
++        "c_strikes" => c.cmpr_cfg.separator_config.strike_limit = n,
++        "c_iters" => c.cmpr_cfg.separator_config.iter_no_imprv_limit = n,
++        "c_step0" => c.cmpr_cfg.shrink_range.0 = v,
++        "c_step1" => c.cmpr_cfg.shrink_range.1 = v,
++        "simpl" => c.poly_simpl_tolerance = some(v),
++        "conc" => c.narrow_concavity_cutoff_ratio = some(v).map(|v| (v, v)),
++        "cont" | "foc" | "cds" => {
++            for s in [&mut c.expl_cfg.separator_config.sample_config, &mut c.cmpr_cfg.separator_config.sample_config] {
++                match name {
++                    "cont" => s.n_container_samples = n,
++                    "foc" => s.n_focussed_samples = n,
++                    _ => s.n_coord_descents = n,
++                }
++            }
++        }
++        _ => return false,
++    }
++    true
++}
