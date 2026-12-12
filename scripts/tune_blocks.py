@@ -5,6 +5,7 @@ Config syntax  PxW@T[d]  = P sparrow processes x W worker threads, block sizes c
 Metric per instance: the best mm per set over all block sizes, shown as "fractional sets" that fit
 the fabric, (L + gap) / (best mm per set), plus the whole number of sets the knapsack assembles.
 
+Runs use the solver's block options (BLOCK_OPTIONS).
 Usage: python scripts/tune_blocks.py --sets set_000000 set_000150 --time 45 --configs 5x4@60 10x2@60d
 """
 import argparse
@@ -18,6 +19,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from nest import blocks as bk            # noqa: E402
+from nest import solve_sparrow as ss     # noqa: E402
 from nest import sparrow_bridge as sb    # noqa: E402
 from nest.checker import check           # noqa: E402
 from nest.geometry import load_instance  # noqa: E402
@@ -35,7 +37,7 @@ def run_config(inst, cfg, seconds, seed):
     jobs = {}
     for i, m in enumerate(runs):
         ext = sb.to_ext(inst, m, sep, name=f"b{m}")
-        jobs[sb.SparrowJob(ext, seconds, workers, seed + i)] = m
+        jobs[sb.SparrowJob(ext, seconds, workers, seed + i, extra=ss.BLOCK_OPTIONS)] = m
     block = {}
     while jobs:
         time.sleep(0.2)
