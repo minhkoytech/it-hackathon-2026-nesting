@@ -53,6 +53,8 @@ Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ). v10 và v11 kh�
 góc xoay, sparrow bản SIMD, ghép xen khối cùng cỡ, trượt từng mảnh. Tất cả nằm trong mức may rủi ±1 bộ. (Bản SIMD sau đó được
 giữ ở v10: đo bằng "bộ lẻ" trên nhiều bộ hơn thì nó có lợi.)\
 \- Sau v9: khối chỉ một loại mảnh, nhân bản đoạn nén tốt nhất của dải, đổi chỗ hai mảnh lớn khi nén cả dải: không lợi.\
+\- Sau v11: dò một bước quanh các hằng số của v11, khối to hơn (40, 55 mảnh), nén cả dải bằng nhiều lượt sparrow song song,
+đều không lợi; cách riêng cho mảnh dài, hẹp thì chưa đáng làm. Xem **Đã thử sau v11**.\
 \- Chạy lại v8 không đổi gì đã lệch 393 ↔ 394, nên hơn kém 1 bộ chưa phải là cải tiến.
 
 ### Theo NOTE của nhóm và AI
@@ -385,6 +387,23 @@ v10 so với v9 (chạy xen kẽ trên 20 bộ chưa dùng để chỉnh): 409 s
 `scale050_000150` 35 → 36, `scale060_000000` 85 → 87, `statement_example` 440 → 441, kém ở `one_circle_7000` 5163 → 5158.
 `small_set_7500` 3213 → 3317 là may rủi: mảnh ở đó nhỏ hơn mọi bộ train nên cả hai bản đều dùng mặc định của sparrow.
 6 luồng (20 bộ đo chính): 398 bộ, lâu nhất 104,2 giây.
+
+#### Đã thử sau v11
+
+Không có gì tốt hơn v11, nên solver giữ nguyên:
+
+\- **Dò quanh các hằng số của v11** (`tune_auto.py --space around`, 1300 lượt): không giá trị nào lợi rõ. Tốt nhất là `gls_max`
+1,75 (khối ngắn hơn 0,14% ± 0,05%), nhưng trong 24 giá trị thì một giá trị như vậy dễ là may rủi. Các hằng số coi như đã chỉnh hết.\
+\- **Cỡ khối** (`tune_blocks.py`, 30 bộ train chưa dùng, 67 giây như pha 1, cài đặt của v11): khối ~30 mảnh vẫn tốt nhất; ~40
+mảnh −0,07% ± 0,08% bộ lẻ (hơn 16, kém 14 bộ đề), ~55 mảnh −0,14% ± 0,09% (hơn 13, kém 17).\
+\- **Nén cả dải ở pha 2** (`tune_squeeze.py`, 240 lượt trên 16 dải đã lưu, 36 giây): một lượt sparrow với 5 vùng × 4 luồng nén
+được trung bình 66 mm. Hai lượt 5 vùng × 2 luồng, một lượt 10 vùng × 2 luồng, hai lượt 10 vùng × 1 luồng hay bốn lượt 5 vùng
+× 1 luồng đều nén ít hơn, từ 0,7 mm (trong mức may rủi) tới 7,6 mm, nên giữ một lượt. Cho nén tới 90 giây cũng chỉ thêm 2-9 mm
+so với 36 giây.\
+\- **Mảnh dài, hẹp**: với đầu vào lạ `thin_slivers`, khối chỉ xếp được 29 bộ nên v11 lấy 66 bộ của solver nền. Xếp cả dải
+(`solve_strip`) được 74 bộ mà mới dùng 4685 mm vải, nhưng mỗi bước chỉ thêm 1 bộ nên trong 2 phút không đi xa hơn. Với `scale150`
+và `scale250` (mảnh to gấp 1,5 và 2,5 lần) thì xếp cả dải không hơn xếp theo khối. Mảnh dài nhất của mỗi bộ train chỉ 332-577
+mm, dài nhất gấp 28 lần bề ngang, nên chưa làm cách riêng cho kiểu mảnh này.
 
 #### v9: nén cả tấm vải một lúc
 
