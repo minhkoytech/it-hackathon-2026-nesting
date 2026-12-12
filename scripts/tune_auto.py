@@ -11,9 +11,10 @@ The space "squeeze" does the same for phase B: every run squeezes a whole strip 
 windows with random settings; the strips to start from are packed once and kept in out/autotune/starts.
 
 The sets of the benchmark (set_000000, 050, ...) and the held-out sets (025, 075, ...) are never used.
-The defaults are those of solver v10: BASE plus sparrow's own constants.
+The defaults are those of solver v10: BASE plus sparrow's own constants; in the space "around", solver v11's.
 
-Usage: python scripts/tune_auto.py run --hours 4 [--space wide|fine|combo|squeeze]    (log: out/autotune/<space>.jsonl)
+Usage: python scripts/tune_auto.py run --hours 4 [--space wide|fine|combo|around|squeeze]
+                                                                         (log: out/autotune/<space>.jsonl)
        python scripts/tune_auto.py report [--space wide]
 """
 import argparse
@@ -58,6 +59,15 @@ FINE = {
 _FEW = {"expl_step": 0.004, "c_strikes": 1, "c_iters": 50, "cont": 20}
 _ALL = {**_FEW, "eps": 0.007, "snd_t0": 0.005, "poles1": 32, "poles2": 10, "poles3": 5, "gls_min": 1.1}
 COMBO = {"combo": [_FEW, _ALL]}
+# around solver v11's values (the base of this space), mostly past the edges of what was tried
+V11 = dict(kv.split("=") for kv in ss.BLOCK_OPTIONS[ss.BLOCK_OPTIONS.index("--tune") + 1].split(","))
+AROUND = {
+    "expl_step": [0.006, 0.009], "c_pat": [{"c_strikes": 1, "c_iters": 25}, {"c_strikes": 2, "c_iters": 50}],
+    "cont": [10, 30], "eps": [0.006, 0.0085], "snd_t0": [0.003], "gls_min": [1.05, 1.15],
+    "poles": [{"poles1": 40, "poles2": 12, "poles3": 6}, {"poles1": 24, "poles2": 8, "poles3": 4}],
+    "foc": [15, 35], "cds": [2, 4], "pre_r1": [0.5], "expl_iters": [30, 80], "progress": [0.97, 0.99],
+    "gls_max": [1.75], "cd_fail": [0.4],
+}
 SQUEEZE = {
     "eps": [0.005, 0.0025], "cont": [20, 5], "foc": [12, 50], "cds": [2, 5], "pre_r1": [0.5], "snd_t0": [0.005],
     "poles": [{"poles1": 32, "poles2": 10, "poles3": 5}, {"poles1": 20, "poles2": 7, "poles3": 4}],
@@ -67,12 +77,13 @@ SQUEEZE = {
 }
 SPACES = {"wide": (WIDE, lambda v: 1 / 3), "fine": (FINE, lambda v: len(v) / (len(v) + 1)),
           "combo": (COMBO, lambda v: 2 / 3),
+          "around": (AROUND, lambda v: len(v) / (len(v) + 1)),
           "squeeze": (SQUEEZE, lambda v: len(v) / (len(v) + 2))}
 
 
 def tune_option(space, cfg):
     """cfg (name -> index of the alternative in space) as the value of sparrow's option --tune."""
-    values = {}
+    values = dict(V11) if space is AROUND else {}
     for name, k in cfg.items():
         v = space[name][k]
         values.update(v if isinstance(v, dict) else {name: v})
@@ -95,7 +106,7 @@ def run(a):
         ext = sb.to_ext(inst, m, sb.separation(0.02), name=f"b{m}")
         jobs = []
         for cfg in cfgs:
-            extra = BASE + (("--tune", tune_option(space, cfg)) if cfg else ())
+            extra = BASE + (("--tune", tune_option(space, cfg)) if cfg or space is AROUND else ())
             jobs.append(sb.SparrowJob(ext, a.time, a.workers, rng.randrange(1, 10 ** 6), extra=extra))
         while not all(j.done() for j in jobs):
             time.sleep(0.2)
