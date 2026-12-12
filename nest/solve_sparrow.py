@@ -252,8 +252,13 @@ SEAM_SPREAD = 0.3          # mm more at every seam of a whole-strip warm start: 
 WHOLE_MAX_PIECES = 1200    # bigger strips take too much memory and time per step; phase B squeezes blocks instead
 WHOLE_STOP_SECONDS = 2     # whole-strip runs watch the clock, but end with a merge and writing the answer
 PROMPT_STOP_SECONDS = 1    # OVERSHOOT_SECONDS for a sparrow that watches the clock (the one with windows)
-BLOCK_OPTIONS = ("--expl-patience", "1", "50")    # sparrow's 3 strikes x 200 iterations suit 20 min runs: in 60 s
+BLOCK_OPTIONS = ("--expl-patience", "1", "50",  # sparrow's 3 strikes x 200 iterations suit 20 min runs: in 60 s
                            # it gives up on a width, and shakes the layout up, only once
+                 "--tune", "expl_step=0.004,c_strikes=1,c_iters=50,cont=20,eps=0.007,snd_t0=0.005,"
+                           "poles1=32,poles2=10,poles3=5,gls_min=1.1")
+                           # screened on 2600 runs of training blocks, together 0.45% +- 0.09% shorter blocks
+WHOLE_OPTIONS = ("--tune", "eps=0.005,snd_t0=0.005")    # phase B, screened on 200 squeezes of 16 training strips:
+                           # eps 0.005 squeezes 6.6 +- 2.0 mm more in 36 s (of 30 to 100 mm)
 BLOCK_OPTIONS_FINENESS = 20    # ... but pieces smaller than in any training set (at most 19.1) need sparrow's own
                            # patience: 40 mm squares and triangles 3170 and 3317 sets with 1 x 50, else 3268 and 3325
 
@@ -300,7 +305,9 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     launched = [0]    # sparrow runs started
     windows = sb.supports("--windows")                           # sparrow built from our v9 patch?
     usual_pieces = bk.fineness(inst) <= BLOCK_OPTIONS_FINENESS
-    block_options = BLOCK_OPTIONS if usual_pieces and sb.supports(BLOCK_OPTIONS[0]) else ()
+    known = all(sb.supports(o) for o in BLOCK_OPTIONS + WHOLE_OPTIONS if o.startswith("--"))
+    block_options = BLOCK_OPTIONS if usual_pieces and known else ()
+    whole_options = WHOLE_OPTIONS if usual_pieces and known else ()
     overshoot = PROMPT_STOP_SECONDS if windows else OVERSHOOT_SECONDS
     try_whole = windows and cap * inst.pieces_per_set <= WHOLE_MAX_PIECES
     whole = {}        # set count -> length its whole strip was squeezed to
@@ -404,7 +411,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         say(f"[{clock():5.1f}s] pha 2: {goal} bộ = {lu.describe(seq)}, dư {over:.1f} mm; "
             f"nén cả dải bằng {slots} vùng song song, {secs} giây")
         job = sb.SparrowJob(sb.to_ext(inst, goal, sep, name="whole"), secs, workers_each, next(seeds), warm,
-                            inst.L - TARGET_SLACK, windows=slots)
+                            inst.L - TARGET_SLACK, windows=slots, extra=whole_options)
         running[job] = goal
         while not job.done() and time.time() < hard_stop:
             time.sleep(POLL)

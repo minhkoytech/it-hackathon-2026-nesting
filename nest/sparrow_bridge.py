@@ -48,7 +48,7 @@ def _has_avx2():
 
 def _default_exe():
     """The SIMD build if it is there, up to date and this CPU can run it; else the plain build."""
-    if os.path.exists(SIMD_EXE) and _has_avx2() and supports("--expl-patience", SIMD_EXE):
+    if os.path.exists(SIMD_EXE) and _has_avx2() and supports("--tune", SIMD_EXE):
         return SIMD_EXE
     return PLAIN_EXE
 
