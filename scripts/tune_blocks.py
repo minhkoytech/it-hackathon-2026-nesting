@@ -32,8 +32,12 @@ def run_config(inst, cfg, seconds, seed):
     procs, workers, target, dup = int(mt[1]), int(mt[2]), int(mt[3]), bool(mt[4])
     cap = int(math.floor(inst.L * inst.W / inst.set_area + 1e-9))
     sep = sb.separation()
-    sizes = bk.pick_block_sizes(inst, procs // 2 if dup else procs, cap, target=target, max_pieces=4 * target)
-    runs = sizes * 2 if dup else sizes
+    if dup:
+        sizes = bk.pick_block_sizes(inst, procs // 2, cap, target=target, max_pieces=4 * target)
+        runs = sizes * 2
+    else:                     # like the solver: spare slots run a second seed of the sizes nearest the target
+        runs = bk.phase_a_runs(inst, procs, cap, target=target, max_pieces=4 * target)
+        sizes = sorted(set(runs))
     jobs = {}
     for i, m in enumerate(runs):
         ext = sb.to_ext(inst, m, sep, name=f"b{m}")
