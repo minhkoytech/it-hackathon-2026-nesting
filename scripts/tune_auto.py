@@ -72,11 +72,11 @@ SPACES = {"wide": (WIDE, lambda v: 1 / 3), "fine": (FINE, lambda v: len(v) / (le
 
 def tune_option(space, cfg):
     """cfg (name -> index of the alternative in space) as the value of sparrow's option --tune."""
-    parts = []
+    values = {}
     for name, k in cfg.items():
         v = space[name][k]
-        parts += [f"{a}={b}" for a, b in (v.items() if isinstance(v, dict) else [(name, v)])]
-    return ",".join(parts)
+        values.update(v if isinstance(v, dict) else {name: v})
+    return ",".join(f"{a}={b}" for a, b in values.items())
 
 
 def run(a):
