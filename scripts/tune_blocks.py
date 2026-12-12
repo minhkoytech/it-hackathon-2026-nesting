@@ -5,13 +5,14 @@ Config syntax  PxW@T[d]  = P sparrow processes x W worker threads, block sizes c
 Metric per instance: the best mm per set over all block sizes, shown as "fractional sets" that fit
 the fabric, (L + gap) / (best mm per set), plus the whole number of sets the knapsack assembles.
 
-Runs use the solver's block options (BLOCK_OPTIONS).
+Runs use the solver's block options (BLOCK_OPTIONS); the configs of a set run in random order.
 Usage: python scripts/tune_blocks.py --sets set_000000 set_000150 --time 45 --configs 5x4@60 10x2@60d
 """
 import argparse
 import csv
 import math
 import os
+import random
 import re
 import sys
 import time
@@ -70,7 +71,7 @@ def main():
     rows = []
     for name in a.sets:
         inst = load_instance(os.path.join(a.inputs, name + ".json"))
-        for cfg in a.configs:
+        for cfg in random.sample(a.configs, len(a.configs)):
             n, frac, valid, sizes = run_config(inst, cfg, a.time, seed=31)
             rows.append({"set": name, "config": cfg, "n": n, "fractional_sets": round(frac, 3),
                          "valid": valid, "sizes": " ".join(map(str, sizes))})
