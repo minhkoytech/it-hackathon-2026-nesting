@@ -144,6 +144,15 @@ Từ v11, patch thêm `--tune TÊN=GIÁ_TRỊ,...` để đổi các hằng số
 giá trị đã chỉnh. Kiểm tra: `target-v3\release\sparrow.exe --help` phải có dòng `--tune`. Bản build thiếu `--tune` thì solver
 không dùng bản SIMD đó, và chạy như v9.
 
+Trên Linux hoặc macOS, một lệnh làm hết các bước trên (cài Rust nếu chưa có, tải sparrow, áp patch, build bản thường và bản SIMD):
+
+```
+bash scripts/build_sparrow.sh
+```
+
+File build ra là `engines/sparrow/target/release/sparrow` và `engines/sparrow/target-v3/release/sparrow` (không có đuôi `.exe`).
+Thêm `--simd` để chỉ build bản SIMD. Máy không phải x86-64 (vd. Mac chip M) thì chỉ có bản thường.
+
 ## Chạy
 
 ```
@@ -221,7 +230,17 @@ còn backend chạy trên Render.
 4. Chờ Render báo backend healthy, sau đó mở URL Vercel để kiểm tra.
 
 Render Free có tài nguyên CPU hạn chế và có thể ngủ khi không hoạt động; lần gọi đầu có thể chậm và solver chạy chậm hơn máy
-cá nhân. Backend trên Linux dùng solver dự phòng cho chế độ **Mạnh** nếu chưa build engine Sparrow cho Linux.
+cá nhân.
+
+Bước build trong `render.yaml` chạy `bash scripts/build_sparrow.sh`, nên backend có sparrow bản SIMD (nhanh hơn ~1,7 lần bản
+thường) cùng các hằng số của v11. Trong một container Linux 4 CPU, bước này mất ~2 phút, và solver được 31 bộ ở `set_000000`
+như máy Windows. Service tạo tay trên Render (không qua Blueprint) thì vào **Settings → Build Command**, đặt:
+
+```
+pip install -r web/requirements.txt && git clone --depth 1 https://github.com/miqua2308/ITHackathon.git dataset && bash scripts/build_sparrow.sh
+```
+
+rồi bấm **Manual Deploy → Deploy latest commit**. Thiếu sparrow (build lỗi) thì chế độ **Mạnh** dùng solver dự phòng.
 
 ## Kiểm tra trên trang demo (https://it-hackathon-2026.vercel.app/)
 
@@ -248,6 +267,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | `nest/solve.py` | Lệnh giải 1 bộ bằng solver nền; luôn tự kiểm tra lại và bỏ bộ lỗi trước khi xuất |
 | `nest/sparrow_bridge.py` | Chuyển đề sang định dạng sparrow (khe 1,02 mm, xoay tự do), chạy/dừng tiến trình sparrow, đọc kết quả về float64; trượt "cửa sổ" 6000 mm dọc dải để giữ nhiều bộ đủ nhất |
 | `nest/blocks.py` | Xếp theo khối: chọn cỡ khối, ghép khối bằng knapsack, trượt khối sát nhau / xoay 180° (`Lineups`), lắp khối thành đáp án |
+| `scripts/build_sparrow.sh` | Build sparrow trên Linux/macOS (vd. bước build của Render): cài Rust nếu thiếu, tải sparrow, áp patch, build bản thường + SIMD |
 | `scripts/tune_blocks.py` | So sánh cỡ khối / cách chia luồng bằng "số bộ lẻ" (`--inputs` để dùng đầu vào ngoài bộ train) |
 | `scripts/stress_inputs.py`, `scripts/stress_run.py` | Tạo đầu vào lạ trong giới hạn của đề; chạy từng đầu vào như máy chấm (tiến trình mới, 2 phút, checker) |
 | `scripts/tune_phaseb.py` | So sánh lịch pha 2: 1 lượt dài hay nhiều lượt ngắn nối tiếp, chạy tiếp từ khối tốt nhất hay chạy lại từ đầu |
