@@ -3,7 +3,7 @@ services:
     name: nesting-solver-api-tranle1509
     runtime: python
     plan: free
-    buildCommand: pip install -r web/requirements.txt && git clone --depth 1 https://github.com/miqua2308/ITHackathon.git dataset
+    buildCommand: pip install -r web/requirements.txt && git clone --depth 1 https://github.com/miqua2308/ITHackathon.git dataset && bash scripts/build_sparrow.sh
     startCommand: python web/server.py
     healthCheckPath: /api/info
     envVars:
