@@ -39,7 +39,7 @@ CONFIGS = {
     "raw": (None, ("--simpl-tolerance", "0", "--concavity-cutoff", "0")),
     "simd": (None, ()),
 }
-SIMD_EXE = os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", "sparrow.exe")
+SIMD_EXE = sb.SIMD_EXE
 EXES = {"simd": SIMD_EXE}
 
 

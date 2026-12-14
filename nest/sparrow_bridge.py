@@ -18,8 +18,9 @@ import time
 from .geometry import GAP
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-PLAIN_EXE = os.path.join(ROOT, "engines", "sparrow", "target", "release", "sparrow.exe")
-SIMD_EXE = os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", "sparrow.exe")   # ~1.7x faster, needs AVX2
+EXE_NAME = "sparrow.exe" if sys.platform == "win32" else "sparrow"      # cargo's name for the binary on this OS
+PLAIN_EXE = os.path.join(ROOT, "engines", "sparrow", "target", "release", EXE_NAME)
+SIMD_EXE = os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", EXE_NAME)   # ~1.7x faster, needs AVX2
 CIRCLE_SIDES = 64
 
 _help = {}       # binary -> its --help text
