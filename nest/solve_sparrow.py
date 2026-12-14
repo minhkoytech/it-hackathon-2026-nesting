@@ -254,6 +254,11 @@ HOPELESS_SHARE = 0.04      # phase B ends when one more set overshoots the fabri
                            # in 320 whole-strip squeezes of training sets the largest start that still gained a set
                            # was 120 mm, and no squeeze took off more than 165 mm in 36 s. Ending early wins ties,
                            # which go to the faster run. Set it to 1 to squeeze anyway (for comparing settings)
+GIVE_UP_AFTER = 12         # s into a whole-strip squeeze, phase B also ends once the strip still overshoots the fabric
+GIVE_UP_RATE = 3.0         # by more than this many mm per second the squeeze has left (plus the ~3 s merge round under
+GIVE_UP_ROUND = 3          # way): in 123 squeezes (46 training strips, 40 measured sets) no strip took off more than
+                           # 1.23 mm per such second after 12 s, and no success needed more. Set the rate to 1e9 to
+                           # squeeze to the end (for comparing settings)
 WHOLE_STOP_SECONDS = 2     # whole-strip runs watch the clock, but end with a merge and writing the answer
 PROMPT_STOP_SECONDS = 1    # OVERSHOOT_SECONDS for a sparrow that watches the clock (the one with windows)
 BLOCK_OPTIONS = ("--expl-patience", "1", "50",  # sparrow's 3 strikes x 200 iterations suit 20 min runs: in 60 s
@@ -422,9 +427,25 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         job = sb.SparrowJob(sb.to_ext(inst, goal, sep, name="whole"), secs, workers_each, next(seeds), warm,
                             inst.L - TARGET_SLACK, windows=slots, extra=whole_options)
         running[job] = goal
+        look, gave_up = time.time() + GIVE_UP_AFTER, None
         while not job.done() and time.time() < hard_stop:
             time.sleep(POLL)
+            if time.time() >= look:      # read sparrow's log once a second
+                look = time.time() + 1
+                seen = job.progress()
+                if seen and seen[-1][0] >= GIVE_UP_AFTER:
+                    t, w = seen[-1]
+                    if w - inst.L > GIVE_UP_RATE * (secs - t + GIVE_UP_ROUND):
+                        gave_up = t, w
+                        break
         del running[job]
+        if gave_up:
+            job.kill()
+            whole[goal] = gave_up[1]
+            out_of_reach.append(goal)
+            say(f"[{clock():5.1f}s] pha 2: sau {gave_up[0]} giây dải {goal} bộ còn dư {gave_up[1] - inst.L:.1f} mm, "
+                f"không kịp nén nốt: dừng sớm")
+            return False
         if not job.done():
             job.kill()
             return True
