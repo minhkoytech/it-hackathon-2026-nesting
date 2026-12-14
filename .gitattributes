@@ -1,2 +1,4 @@
 # keep patches byte-exact so "git apply" works on any OS
 *.patch -text
+# shell scripts keep LF, so bash runs them from a Windows checkout too
+*.sh text eol=lf
