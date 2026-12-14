@@ -9,6 +9,7 @@ import ctypes
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,8 @@ EXE_NAME = "sparrow.exe" if sys.platform == "win32" else "sparrow"      # cargo'
 PLAIN_EXE = os.path.join(ROOT, "engines", "sparrow", "target", "release", EXE_NAME)
 SIMD_EXE = os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", EXE_NAME)   # ~1.7x faster, needs AVX2
 CIRCLE_SIDES = 64
+# a --windows run logs its strip width when it starts and after every merge round, "[INFO] [hh:mm:ss] <main> [WIN] ..."
+_WIN_WIDTH = re.compile(r"\[(\d+):(\d+):(\d+)\] <main> \[WIN\] (?:start: [\d.]+|round \d+: .*?merged [\d.]+) -> ([\d.]+)")
 
 _help = {}       # binary -> its --help text
 
@@ -131,6 +134,7 @@ class SparrowJob:
             cmd += ["--target-width", f"{target:.3f}"]
         if windows:
             cmd += ["--windows", str(windows)]
+        self._log_at, self._log_tail, self._widths = 0, b"", []
         try:
             self.proc = subprocess.Popen(cmd, cwd=self.work, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:                  # binary missing or not runnable here: leave no scratch folder behind
@@ -139,6 +143,24 @@ class SparrowJob:
 
     def done(self):
         return self.proc.poll() is not None
+
+    def progress(self):
+        """[(seconds since sparrow started, strip width)] of a --windows run so far, read from sparrow's log."""
+        try:
+            with open(os.path.join(self.work, "output", "log.txt"), "rb") as f:
+                f.seek(self._log_at)
+                data = f.read()
+        except OSError:
+            return self._widths
+        self._log_at += len(data)
+        lines = (self._log_tail + data).split(b"\n")
+        self._log_tail = lines.pop()          # a line still being written
+        for line in lines:
+            m = _WIN_WIDTH.search(line.decode("utf-8", "replace"))
+            if m:
+                h, mi, sec, w = m.groups()
+                self._widths.append((3600 * int(h) + 60 * int(mi) + int(sec), float(w)))
+        return self._widths
 
     def result(self):
         """The solution dict (strip_width, layout, ...) once finished, else None; removes the scratch folder."""
