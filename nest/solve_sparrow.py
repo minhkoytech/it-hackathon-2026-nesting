@@ -250,6 +250,10 @@ PHASE_B_CHUNK = 20         # s per phase-B run; the next run restarts from the b
 MIN_SLOTS = 3              # parallel sparrow runs on any machine: fewer threads each before fewer block sizes
 SEAM_SPREAD = 0.3          # mm more at every seam of a whole-strip warm start: sparrow's shapes are slightly inflated
 WHOLE_MAX_PIECES = 1200    # bigger strips take too much memory and time per step; phase B squeezes blocks instead
+HOPELESS_SHARE = 0.04      # phase B ends when one more set overshoots the fabric by more than this share of it (240 mm):
+                           # in 320 whole-strip squeezes of training sets the largest start that still gained a set
+                           # was 120 mm, and no squeeze took off more than 165 mm in 36 s. Ending early wins ties,
+                           # which go to the faster run. Set it to 1 to squeeze anyway (for comparing settings)
 WHOLE_STOP_SECONDS = 2     # whole-strip runs watch the clock, but end with a merge and writing the answer
 PROMPT_STOP_SECONDS = 1    # OVERSHOOT_SECONDS for a sparrow that watches the clock (the one with windows)
 BLOCK_OPTIONS = ("--expl-patience", "1", "50",  # sparrow's 3 strikes x 200 iterations suit 20 min runs: in 60 s
@@ -311,6 +315,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     overshoot = PROMPT_STOP_SECONDS if windows else OVERSHOOT_SECONDS
     try_whole = windows and cap * inst.pieces_per_set <= WHOLE_MAX_PIECES
     whole = {}        # set count -> length its whole strip was squeezed to
+    out_of_reach = []  # set counts phase B gave up on: their shortest line-up is far too long
 
     def start(m, until, warm=None, target=None):
         secs = int(until - time.time()) - overshoot
@@ -402,6 +407,10 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
             return False
         lu = lineups()
         over, seq = lu.plan(goal)
+        if seq and over > HOPELESS_SHARE * inst.L:
+            out_of_reach.append(goal)
+            say(f"[{clock():5.1f}s] pha 2: {goal} bộ = {lu.describe(seq)}, dư {over:.1f} mm: quá xa để nén vừa, dừng sớm")
+            return False
         secs = int(deadline - time.time() - WHOLE_STOP_SECONDS)
         if not seq or secs < MIN_JOB_SECONDS:
             return False
@@ -501,8 +510,9 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         while try_whole and block and squeeze_whole():
             pass
         # ... or, where that is not possible, single blocks, re-planning after every run
-        refill()
-        while running and time.time() < hard_stop:
+        if not out_of_reach:
+            refill()
+        while running and time.time() < hard_stop and not out_of_reach:
             time.sleep(POLL)
             if reap():
                 combine("pha 2")
