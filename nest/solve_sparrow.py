@@ -255,12 +255,14 @@ HOPELESS_SHARE = 0.04      # phase B ends when one more set overshoots the fabri
                            # was 120 mm, and no squeeze took off more than 165 mm in 36 s. Ending early wins ties,
                            # which go to the faster run. Not when the greedy floor beat every block line-up: such
                            # blocks are loose (thin slivers: 7600 mm off in 34 s). Set it to 1e9 to squeeze anyway
-GIVE_UP_AFTER = 12         # s into a whole-strip squeeze, phase B also ends once the strip still overshoots the fabric
+GIVE_UP_AFTER = 6          # s into a whole-strip squeeze, phase B also ends once the strip still overshoots the fabric
 GIVE_UP_RATE = 3.0         # by more than the seconds the squeeze has left (+3 s for the merge round under way) times
 GIVE_UP_PACE = 2           # this many mm/s, or this many times its pace over the last 6 s if faster (an odd input
 GIVE_UP_ROUND = 3          # gained a set squeezing 5 mm/s), but not in its last 6 s. In 117 recorded squeezes
 GIVE_UP_WINDOW = 6         # (training strips, the 40 measured sets, odd inputs) every success kept at least 2.3 times
-                           # the room it needed. Set the rate to 1e9 to squeeze to the end (for comparing settings)
+                           # the room it needed. Set the rate to 1e9 to squeeze to the end (for comparing settings).
+                           # Checking from 6 s instead of 12 keeps that room and saves ~0.7 s per set, if the pace is
+                           # known: a slow start (256-vertex pieces: sparrow's first width at 2 s) has no 6 s window yet
 EXACT_SECONDS = 12         # the last seconds of a whole-strip squeeze use exact outlines, not sparrow's simplified ones
                            # (up to 0.1% bigger): on 12 training strips x 2, 24 s + 12 s left the strip 5.3 +- 1.2 mm
                            # shorter than 36 s simplified (17/20 runs); exact outlines all along: 2.2 +- 1.8 mm
@@ -449,8 +451,8 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
                     now = seen + [(t0 + t, w) for t, w in job.progress()]
                     if now and GIVE_UP_AFTER <= now[-1][0] <= secs - GIVE_UP_WINDOW:
                         t, w = now[-1]
-                        before = [p for p in now if p[0] <= t - GIVE_UP_WINDOW]
-                        pace = (before[-1][1] - w) / (t - before[-1][0]) if before else 0.0
+                        before = [p for p in now if p[0] <= t - GIVE_UP_WINDOW]   # its pace needs a full window
+                        pace = (before[-1][1] - w) / (t - before[-1][0]) if before else math.inf
                         if w - inst.L > (secs - t + GIVE_UP_ROUND) * max(GIVE_UP_RATE, GIVE_UP_PACE * pace):
                             gave_up = t, w
                             break
