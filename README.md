@@ -15,8 +15,11 @@ mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
 
 ### Hiện tại
 
-\- **v14** (v13 với hai luật dừng sớm chịu được dải nén nhanh) là bản hiện tại. Số bộ như v12, trung bình **~83 giây** trên
-40 bộ train, và không bỏ nhầm ở các đầu vào lạ đã thử. Xem **v13 và v14: bỏ nén giữa chừng**.\
+\- **v15** (v14 + mảnh được nằm sát mép vải, pha 2 dừng ngay khi dải vừa thật, 12 giây nén cuối theo đúng hình mảnh) là bản
+hiện tại. 40 bộ train: **810 bộ** (v13: 809), trung bình **81 giây**, 40/40 hợp lệ. 18 đầu vào lạ đều hợp lệ, lâu nhất 109,2
+giây; hơn v11 ở 3 đầu vào nhiều mảnh nhỏ (`small_set_7500`: 3317 → 3354 bộ). Xem **v15: sát mép vải và hình mảnh chính xác**.\
+\- **v14** (v13 với hai luật dừng sớm chịu được dải nén nhanh). Số bộ như v12, trung bình ~83 giây trên 40 bộ train, và không
+bỏ nhầm ở các đầu vào lạ đã thử. Xem **v13 và v14: bỏ nén giữa chừng**.\
 \- **v13** (v12 + bỏ nén giữa chừng khi chắc chắn không kịp). Thêm 21/40 bộ đề xong sớm hơn ~18 giây (trung bình ~82 giây
 thay vì ~90), nhưng có thể bỏ nhầm ở đầu vào lạ có dải nén nhanh; v14 sửa chỗ này.\
 \- **v12** (v11 + dừng pha 2 sớm khi thêm 1 bộ là không thể). Số bộ như v11 (40 bộ train: 811 so với 809,
@@ -52,9 +55,10 @@ bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 2
 | v11: sparrow bản SIMD, các hằng số của sparrow chỉnh lại | 397 | 82,8% |
 | v12: v11 + dừng sớm khi không thể thêm bộ (nhanh hơn ~15 s/bộ) | 400\* | 83,6% |
 | v13: v12 + bỏ nén giữa chừng khi không kịp (nhanh hơn ~9 s/bộ) | 398\* | 83,3% |
-| **v14**: v13, luật dừng sớm chịu được dải nén nhanh (nhanh hơn ~8 s/bộ) | **398**\* | **83,3%** |
+| v14: v13, luật dừng sớm chịu được dải nén nhanh (nhanh hơn ~8 s/bộ) | 398\* | 83,3% |
+| **v15**: v14 + sát mép vải, 12 giây nén cuối theo đúng hình mảnh | **399**\* | **83,3%** |
 
-\* v12-v14 xếp như v11; chênh vài bộ giữa các lần chạy là may rủi của pha 1 (v12 chạy lại: 398).
+\* v12-v15 xếp như v11; chênh vài bộ giữa các lần chạy là may rủi của pha 1 (v12 chạy lại: 398).
 
 Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ). v10 và v11 không thêm bộ nào trên 20 bộ đo chính, nhưng xếp dày hơn ~0,8%
 (406,00 → 409,07 bộ lẻ), và trên 20 bộ chưa dùng để chỉnh thì thêm được bộ (406 → 412, qua nhiều lần đo).
@@ -126,7 +130,8 @@ File `sparrow.exe` không nằm trong repo. Nếu chưa build, `nest.solve_sparr
 
 `patches/sparrow-target-width.patch` là phần đội sửa trong sparrow: thêm tùy chọn `--target-width` để sparrow **dừng ngay khi dải
 đã vừa tấm vải** (≤ 6000 mm) thay vì nén tiếp vô ích; nhờ vậy CPU được chuyển sang thử thêm bộ. Patch cũng thêm 2 tùy chọn chỉ
-dùng để đo: `--simpl-tolerance` (đơn giản hoá hình mảnh) và `--concavity-cutoff` (lấp khe hẹp); solver không dùng chúng.
+dùng để đo: `--simpl-tolerance` (đơn giản hoá hình mảnh; từ v15 solver đặt 0 ở 12 giây nén cuối) và `--concavity-cutoff` (lấp
+khe hẹp; solver không dùng).
 
 Từ v9, patch thêm `--windows N` (nén một dải dài ở N vùng song song, file mới `src/optimizer/windows.rs`) và cho sparrow xem
 đồng hồ thường xuyên hơn, nên nó dừng đúng giờ. **Máy đã build sparrow từ patch cũ cần build lại**:
@@ -168,7 +173,7 @@ Thêm `--simd` để chỉ build bản SIMD. Máy không phải x86-64 (vd. Mac 
 ## Chạy
 
 ```
-# solver mạnh (v14, xếp theo khối): solver nền làm mức sàn, sparrow xếp các khối vài bộ rồi ghép sát nhau dọc tấm vải và nén cả tấm; tổng 110 giây
+# solver mạnh (v15, xếp theo khối): solver nền làm mức sàn, sparrow xếp các khối vài bộ rồi ghép sát nhau dọc tấm vải và nén cả tấm; tổng 110 giây
 python -m nest.solve_sparrow dataset/train/set_000000.json -o out/sol.json --svg out/sol.svg --time 110
 
 # solver nền (chỉ cần Python)
@@ -277,7 +282,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | `nest/checker.py` | Checker vector: bản sao cứng (ε = 1e-6), nằm trong vải, khe ≥ 1 mm, đủ bộ |
 | `nest/blf.py` | Solver nền: nở mảnh 0,5 mm, chia dải 1 mm, xếp tham lam theo "biên phải" (frontier) |
 | `nest/solve.py` | Lệnh giải 1 bộ bằng solver nền; luôn tự kiểm tra lại và bỏ bộ lỗi trước khi xuất |
-| `nest/sparrow_bridge.py` | Chuyển đề sang định dạng sparrow (khe 1,02 mm, xoay tự do), chạy/dừng tiến trình sparrow, đọc kết quả về float64; trượt "cửa sổ" 6000 mm dọc dải để giữ nhiều bộ đủ nhất |
+| `nest/sparrow_bridge.py` | Chuyển đề sang định dạng sparrow (khe 1,02 mm, xoay tự do, mảnh được nằm sát mép vải), chạy/dừng tiến trình sparrow, đọc kết quả về float64; trượt "cửa sổ" 6000 mm dọc dải để giữ nhiều bộ đủ nhất |
 | `nest/blocks.py` | Xếp theo khối: chọn cỡ khối, ghép khối bằng knapsack, trượt khối sát nhau / xoay 180° (`Lineups`), lắp khối thành đáp án |
 | `scripts/build_sparrow.sh` | Build sparrow trên Linux/macOS (vd. bước build của Render): cài Rust nếu thiếu, tải sparrow, áp patch, build bản thường + SIMD |
 | `scripts/tune_blocks.py` | So sánh cỡ khối / cách chia luồng bằng "số bộ lẻ" (`--inputs` để dùng đầu vào ngoài bộ train) |
@@ -287,7 +292,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | `scripts/tune_sparrow_cfg.py` | So sánh cài đặt của sparrow: chia thời gian khám phá/nén, đơn giản hoá hình, lấp khe hẹp |
 | `scripts/tune_auto.py` | Dò ~30 hằng số của sparrow cùng lúc: mỗi lượt 5 cài đặt ngẫu nhiên trên cùng một khối (hoặc cùng một dải cho pha 2), rồi hồi quy tuyến tính ra tác dụng của từng giá trị kèm sai số; không gian `around` dò một bước quanh giá trị của v11 |
 | `scripts/tune_squeeze.py` | So sánh cách nén cả dải ở pha 2: một lượt sparrow dùng hết luồng hay nhiều lượt song song (số vùng × số luồng), trên các dải n+1 bộ đã lưu |
-| `nest/solve_sparrow.py` | `solve()` = v14 (mức sàn, chạy song song với pha 1 → pha 1 xếp các cỡ khối ~30 mảnh song song (nhiều hơn khi mảnh nhỏ so với khổ vải; ≥ 3 lượt kể cả máy ít luồng) → ghép sát nhau → pha 2 nén cả dải n+1 bộ ở nhiều vùng song song, hoặc dừng luôn nếu dải đó dài hơn tấm vải quá 4%, hay bỏ giữa chừng khi nén không kịp; với sparrow cũ hoặc trên 1200 mảnh thì như v8: nén riêng các khối cần cho n+1 bộ, lượt ~20 s); `solve_strip()` = v5: mức sàn bằng solver nền → pha 1 dò các số bộ có cửa (≤ 84% trần) song song → pha 2 mọi lượt đua vào số bộ kế tiếp: lượt "tiếp" (từ dải n+1 ngắn nhất) và lượt "nối" (từ n bộ + 1 bộ). Thiếu sparrow hoặc sparrow lỗi: `fallback()` chạy Model 2 tới hạn, rồi solver nền |
+| `nest/solve_sparrow.py` | `solve()` = v15 (mức sàn, chạy song song với pha 1 → pha 1 xếp các cỡ khối ~30 mảnh song song (nhiều hơn khi mảnh nhỏ so với khổ vải; ≥ 3 lượt kể cả máy ít luồng) → ghép sát nhau → pha 2 nén cả dải n+1 bộ ở nhiều vùng song song, hoặc dừng luôn nếu dải đó dài hơn tấm vải quá 4%, hay bỏ giữa chừng khi nén không kịp; 12 giây nén cuối theo đúng hình mảnh; với sparrow cũ hoặc trên 1200 mảnh thì như v8: nén riêng các khối cần cho n+1 bộ, lượt ~20 s); `solve_strip()` = v5: mức sàn bằng solver nền → pha 1 dò các số bộ có cửa (≤ 84% trần) song song → pha 2 mọi lượt đua vào số bộ kế tiếp: lượt "tiếp" (từ dải n+1 ngắn nhất) và lượt "nối" (từ n bộ + 1 bộ). Thiếu sparrow hoặc sparrow lỗi: `fallback()` chạy Model 2 tới hạn, rồi solver nền |
 | `scripts/tune_sparrow.py` | So sánh cách chia luồng / kiểu khởi đầu bằng độ dài dải cho n+1 bộ |
 | `patches/sparrow-target-width.patch` | Phần sửa trong sparrow: `--target-width` (dừng sớm khi dải vừa tấm vải), `--windows` (nén dải dài ở nhiều vùng song song), `--expl-patience` và `--tune` (hằng số của sparrow, solver dùng từ v10/v11); `--samples`, `--expl-step`, `--simpl-tolerance`, `--concavity-cutoff`, `--shrink-range`, `--patience` để đo |
 | `nest/render.py` | Vẽ SVG (trục y hướng lên như đề) |
@@ -328,11 +333,44 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | sparrow v11: v9 + bản SIMD + hằng số của sparrow chỉnh lại | ≤ 105 s | 82,8% | 397 | 20/20 |
 | sparrow v12: v11 + dừng sớm khi không thể thêm bộ | TB 91 s, ≤ 105 s | 83,6% | 400\* | 20/20 |
 | sparrow v13: v12 + bỏ nén giữa chừng khi không kịp | TB ~82 s, ≤ 105 s | 83,3% | 398\* | 20/20 |
-| **sparrow v14: v13, luật dừng sớm chịu được dải nén nhanh** | TB ~83 s, ≤ 105 s | **83,3%** | **398**\* | 20/20 |
+| sparrow v14: v13, luật dừng sớm chịu được dải nén nhanh | TB ~83 s, ≤ 105 s | 83,3% | 398\* | 20/20 |
+| **sparrow v15: v14 + sát mép vải, dừng khi vừa thật, 12 giây cuối theo đúng hình mảnh** | TB ~81 s, ≤ 106 s | **83,3%** | **399**\* | 20/20 |
 
 v6 không kém v5 ở bộ nào, hơn ở 17/20 bộ (`set_000250` +3, `set_000600` +2). So với solver nền: +48 bộ trên 20 bộ đề.
 
 v7 cho kết quả trùng v6 ở cả 20 bộ (lợi ~1% về mm/bộ khi tinh chỉnh chưa đủ để thêm trọn 1 bộ); giữ v7 vì đa dạng hơn.
+
+#### v15: sát mép vải và hình mảnh chính xác
+
+Ba thay đổi nhỏ, đều lấy lại vài mm mà sparrow để phí:
+
+\- **Sát mép vải.** Xem toạ độ mảnh trong đáp án thì thấy sparrow giữ khe 1,02 mm với cả bốn "tường" của dải, kể cả mép trên
+và mép dưới tấm vải, trong khi đề không cần khe ở mép vải. Mỗi tấm vải mất ~2 mm bề rộng (0,14%). Giờ dải đưa cho sparrow cao
+hơn 1,01 mm ở mỗi mép (`EDGE_ROOM` trong `nest/sparrow_bridge.py`), rồi dời mảnh về lại: các mảnh nằm từ y = 0,03 tới 1499,98 mm.\
+\- **Dừng khi dải vừa thật.** Độ dài dải sparrow báo cũng có khe 1,02 mm ở hai đầu, nên dải "dài 6002 mm" vẫn vừa tấm vải.
+Trước đây pha 2 đòi ≤ 5999,95 mm mới dừng, nên có khi nén tiếp vô ích; giờ dừng ở ≤ 6001,97 mm (log vẫn ghi theo độ dài của
+sparrow, nên "còn dư 1,0 mm" vẫn có thể là vừa).\
+\- **12 giây cuối theo đúng hình mảnh.** Mặc định sparrow làm hình mảnh to ra một chút (tới 0,1%) để tính nhanh hơn. Giờ pha 2 chạy
+hai lượt nối nhau: lượt đầu như cũ, rồi 12 giây cuối chạy tiếp từ dải của lượt đầu với `--simpl-tolerance 0` (`EXACT_SECONDS`
+trong `nest/solve_sparrow.py`). Thử trên 12 dải train, mỗi dải 2 lần: 24 + 12 giây cho dải ngắn hơn **5,3 ± 1,2 mm** so với 36
+giây hình làm to (ngắn hơn ở 17/20 lần); dùng hình chính xác từ đầu chỉ ngắn hơn 2,2 ± 1,8 mm, vì tính chậm hơn nên tìm được ít.
+
+| 40 bộ train | v12 | v12 chạy lại | v13 | v15 |
+|---|---|---|---|---|
+| Tổng số bộ | 811 | 809 | 809 | **810** |
+| 20 bộ đo chính | 400 | 398 | 398 | 399 |
+| Thời gian trung bình | 89,4 giây | 90,7 giây | 81,2 giây | **81,0 giây** |
+| Lâu nhất | 105,0 giây | 105,1 giây | 103,6 giây | 105,5 giây |
+
+So với v13 (`out/v15_40`): hơn ở `set_000125` (24 bộ; khối 1 bộ ngắn hơn ~3 mm nhờ sát mép nên pha 1 ghép được 24 khối, mọi lần
+chạy trước đều 23) và `set_000250` (37, nén thành công); kém ở `set_000075` và `set_000800`, nơi pha 1 ra khối dài hơn nên dải n+1
+dư nhiều hơn. Hơn 1 bộ vẫn nằm trong mức may rủi, nhưng phần lấy lại ở mép là chắc chắn. 10 lần nén thêm được bộ (v13: 9). Trong
+4 lần nén chạy tới đoạn hình chính xác, 1 lần thành công (`set_000775`, ở giây 31).
+
+18 đầu vào lạ (`out/stress/v15`): đều hợp lệ, lâu nhất 109,2 giây (`v256_negative`). So với v11: `small_set_7500` 3317 → **3354**
+bộ, `one_circle_7000` 5158 → **5173**, `statement_example` 441 → **442** (mảnh nhỏ thì 2 mm bề rộng cũng đủ thêm mảnh);
+`scale060_000000` 87 → 86 (lần này nén dải 87 bộ không kịp, còn dư 10 mm). Các đầu vào khác bằng v11, và 7 đầu vào xong sớm hơn
+12-36 giây nhờ các luật dừng sớm của v12-v14.
 
 #### v13 và v14: bỏ nén giữa chừng
 
