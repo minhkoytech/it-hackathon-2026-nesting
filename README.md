@@ -15,8 +15,9 @@ mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
 
 ### Hiện tại
 
-\- **v15** (v14 + mảnh được nằm sát mép vải, pha 2 dừng ngay khi dải vừa thật, 12 giây nén cuối theo đúng hình mảnh) là bản
-hiện tại. 40 bộ train: **810 bộ** (v13: 809), trung bình **81 giây**, 40/40 hợp lệ. 18 đầu vào lạ đều hợp lệ, lâu nhất 109,2
+\- **v16** (v15, pha 2 xét bỏ nén từ giây 6 thay vì 12) là bản hiện tại: số bộ như v15, nhanh hơn ~0,7 giây/bộ đề. Xem cuối
+mục **v13 và v14: bỏ nén giữa chừng**.\
+\- **v15** (v14 + mảnh được nằm sát mép vải, pha 2 dừng ngay khi dải vừa thật, 12 giây nén cuối theo đúng hình mảnh). 40 bộ train: **810 bộ** (v13: 809), trung bình **81 giây**, 40/40 hợp lệ. 18 đầu vào lạ đều hợp lệ, lâu nhất 109,2
 giây; hơn v11 ở 3 đầu vào nhiều mảnh nhỏ (`small_set_7500`: 3317 → 3354 bộ). Xem **v15: sát mép vải và hình mảnh chính xác**.\
 \- **v14** (v13 với hai luật dừng sớm chịu được dải nén nhanh). Số bộ như v12, trung bình ~83 giây trên 40 bộ train, và không
 bỏ nhầm ở các đầu vào lạ đã thử. Xem **v13 và v14: bỏ nén giữa chừng**.\
@@ -175,7 +176,7 @@ Thêm `--simd` để chỉ build bản SIMD. Máy không phải x86-64 (vd. Mac 
 ## Chạy
 
 ```
-# solver mạnh (v15, xếp theo khối): solver nền làm mức sàn, sparrow xếp các khối vài bộ rồi ghép sát nhau dọc tấm vải và nén cả tấm; tổng 110 giây
+# solver mạnh (v16, xếp theo khối): solver nền làm mức sàn, sparrow xếp các khối vài bộ rồi ghép sát nhau dọc tấm vải và nén cả tấm; tổng 110 giây
 python -m nest.solve_sparrow dataset/train/set_000000.json -o out/sol.json --svg out/sol.svg --time 110
 
 # solver nền (chỉ cần Python)
@@ -294,7 +295,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | `scripts/tune_sparrow_cfg.py` | So sánh cài đặt của sparrow: chia thời gian khám phá/nén, đơn giản hoá hình, lấp khe hẹp |
 | `scripts/tune_auto.py` | Dò ~30 hằng số của sparrow cùng lúc: mỗi lượt 5 cài đặt ngẫu nhiên trên cùng một khối (hoặc cùng một dải cho pha 2), rồi hồi quy tuyến tính ra tác dụng của từng giá trị kèm sai số; không gian `around` dò một bước quanh giá trị của v11 |
 | `scripts/tune_squeeze.py` | So sánh cách nén cả dải ở pha 2: một lượt sparrow dùng hết luồng hay nhiều lượt song song (số vùng × số luồng), trên các dải n+1 bộ đã lưu |
-| `nest/solve_sparrow.py` | `solve()` = v15 (mức sàn, chạy song song với pha 1 → pha 1 xếp các cỡ khối ~30 mảnh song song (nhiều hơn khi mảnh nhỏ so với khổ vải; ≥ 3 lượt kể cả máy ít luồng) → ghép sát nhau → pha 2 nén cả dải n+1 bộ ở nhiều vùng song song, hoặc dừng luôn nếu dải đó dài hơn tấm vải quá 4%, hay bỏ giữa chừng khi nén không kịp; 12 giây nén cuối theo đúng hình mảnh; với sparrow cũ hoặc trên 1200 mảnh thì như v8: nén riêng các khối cần cho n+1 bộ, lượt ~20 s); `solve_strip()` = v5: mức sàn bằng solver nền → pha 1 dò các số bộ có cửa (≤ 84% trần) song song → pha 2 mọi lượt đua vào số bộ kế tiếp: lượt "tiếp" (từ dải n+1 ngắn nhất) và lượt "nối" (từ n bộ + 1 bộ). Thiếu sparrow hoặc sparrow lỗi: `fallback()` chạy Model 2 tới hạn, rồi solver nền |
+| `nest/solve_sparrow.py` | `solve()` = v16 (mức sàn, chạy song song với pha 1 → pha 1 xếp các cỡ khối ~30 mảnh song song (nhiều hơn khi mảnh nhỏ so với khổ vải; ≥ 3 lượt kể cả máy ít luồng) → ghép sát nhau → pha 2 nén cả dải n+1 bộ ở nhiều vùng song song, hoặc dừng luôn nếu dải đó dài hơn tấm vải quá 4%, hay bỏ giữa chừng khi nén không kịp; 12 giây nén cuối theo đúng hình mảnh; với sparrow cũ hoặc trên 1200 mảnh thì như v8: nén riêng các khối cần cho n+1 bộ, lượt ~20 s); `solve_strip()` = v5: mức sàn bằng solver nền → pha 1 dò các số bộ có cửa (≤ 84% trần) song song → pha 2 mọi lượt đua vào số bộ kế tiếp: lượt "tiếp" (từ dải n+1 ngắn nhất) và lượt "nối" (từ n bộ + 1 bộ). Thiếu sparrow hoặc sparrow lỗi: `fallback()` chạy Model 2 tới hạn, rồi solver nền |
 | `scripts/tune_sparrow.py` | So sánh cách chia luồng / kiểu khởi đầu bằng độ dài dải cho n+1 bộ |
 | `patches/sparrow-target-width.patch` | Phần sửa trong sparrow: `--target-width` (dừng sớm khi dải vừa tấm vải), `--windows` (nén dải dài ở nhiều vùng song song), `--expl-patience` và `--tune` (hằng số của sparrow, solver dùng từ v10/v11); `--samples`, `--expl-step`, `--simpl-tolerance`, `--concavity-cutoff`, `--shrink-range`, `--patience` để đo |
 | `nest/render.py` | Vẽ SVG (trục y hướng lên như đề) |
@@ -425,6 +426,14 @@ bỏ nhầm lần nào.\
 Chạy thử 5 đầu vào lạ (`out/stress/v14_try`): tất cả hợp lệ. `big_pieces` và `thin_slivers` nén 13-15 giây rồi bỏ.
 `max40_types30` bỏ ở giây 25 khi còn dư 38 mm và chỉ còn 9 giây, nén chậm hơn 1,5 mm/giây (lần chạy trước của đầu vào này, ở
 giây 25 chỉ còn dư 2,5 mm và thành công). `v256_negative` lần này nén không kịp (còn dư 37 mm) nhưng không bị bỏ giữa chừng.
+
+**v16.** Xét bỏ nén từ giây 6 thay vì giây 12 (`GIVE_UP_AFTER`). Tính lại trên 117 lần nén đã ghi: không lần thành công nào bị
+bỏ, và 40 bộ đo nhanh hơn ~0,7 giây/bộ (từ giây 4 thì sẽ bỏ nhầm `v256_negative`). Lần chạy thử đầu tiên cho thấy một lỗi:
+`v256_negative` (mảnh 256 đỉnh) ghi độ dài dải đầu tiên ở giây 1-2, nên tới giây 6 chưa đủ 6 giây để đo tốc độ nén, và luật
+coi tốc độ là 0 rồi bỏ khi còn dư 110 mm. Giờ luật chỉ bỏ khi đã đo được tốc độ nén qua đủ 6 giây. Tính lại với các điểm đo lệch
+sớm 1 giây tới trễ 4 giây: vẫn không bỏ nhầm lần nào. Chạy thử (`out/v16_try`, `out/v16_try2`, `out/stress/v16_try*`): 4 bộ
+train và 3 đầu vào lạ đều hợp lệ, số bộ như v15; `set_000125` và `set_000575` bỏ ở giây 6 thay vì 12, `v256_negative` được nén
+tới cuối (109,3 giây).
 
 #### v12: dừng sớm
 
