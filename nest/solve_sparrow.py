@@ -261,6 +261,10 @@ GIVE_UP_PACE = 2           # this many mm/s, or this many times its pace over th
 GIVE_UP_ROUND = 3          # gained a set squeezing 5 mm/s), but not in its last 6 s. In 117 recorded squeezes
 GIVE_UP_WINDOW = 6         # (training strips, the 40 measured sets, odd inputs) every success kept at least 2.3 times
                            # the room it needed. Set the rate to 1e9 to squeeze to the end (for comparing settings)
+EXACT_SECONDS = 12         # the last seconds of a whole-strip squeeze use exact outlines, not sparrow's simplified ones
+                           # (up to 0.1% bigger): on 12 training strips x 2, 24 s + 12 s left the strip 5.3 +- 1.2 mm
+                           # shorter than 36 s simplified (17/20 runs); exact outlines all along: 2.2 +- 1.8 mm
+EXACT_OPTIONS = ("--simpl-tolerance", "0")
 WHOLE_STOP_SECONDS = 2     # whole-strip runs watch the clock, but end with a merge and writing the answer
 PROMPT_STOP_SECONDS = 1    # OVERSHOOT_SECONDS for a sparrow that watches the clock (the one with windows)
 BLOCK_OPTIONS = ("--expl-patience", "1", "50",  # sparrow's 3 strikes x 200 iterations suit 20 min runs: in 60 s
@@ -319,6 +323,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
     known = all(sb.supports(o) for o in BLOCK_OPTIONS + WHOLE_OPTIONS if o.startswith("--"))
     block_options = BLOCK_OPTIONS if usual_pieces and known else ()
     whole_options = WHOLE_OPTIONS if usual_pieces and known else ()
+    exact_seconds = EXACT_SECONDS if usual_pieces and sb.supports(EXACT_OPTIONS[0]) else 0
     overshoot = PROMPT_STOP_SECONDS if windows else OVERSHOOT_SECONDS
     try_whole = windows and cap * inst.pieces_per_set <= WHOLE_MAX_PIECES
     whole = {}        # set count -> length its whole strip was squeezed to
@@ -424,36 +429,50 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
         whole[goal] = inst.L + over
         warm = sb.to_sparrow_solution(inst, lu.assemble(inst, seq, SEAM_SPREAD), extra_sets=0)
         warm["strip_width"] = lu.length(seq, SEAM_SPREAD)
+        exact = exact_seconds if secs - exact_seconds >= MIN_JOB_SECONDS else 0
         say(f"[{clock():5.1f}s] pha 2: {goal} bộ = {lu.describe(seq)}, dư {over:.1f} mm; "
-            f"nén cả dải bằng {slots} vùng song song, {secs} giây")
-        job = sb.SparrowJob(sb.to_ext(inst, goal, sep, name="whole"), secs, workers_each, next(seeds), warm,
-                            inst.L - TARGET_SLACK, windows=slots, extra=whole_options)
-        running[job] = goal
-        look, gave_up = time.time() + GIVE_UP_AFTER, None
-        while not job.done() and time.time() < hard_stop:
-            time.sleep(POLL)
-            if time.time() >= look:      # read sparrow's log once a second
-                look = time.time() + 1
-                seen = job.progress()
-                if seen and GIVE_UP_AFTER <= seen[-1][0] <= secs - GIVE_UP_WINDOW:
-                    t, w = seen[-1]
-                    before = [p for p in seen if p[0] <= t - GIVE_UP_WINDOW]
-                    pace = (before[-1][1] - w) / (t - before[-1][0]) if before else 0.0
-                    if w - inst.L > (secs - t + GIVE_UP_ROUND) * max(GIVE_UP_RATE, GIVE_UP_PACE * pace):
-                        gave_up = t, w
-                        break
-        del running[job]
-        if gave_up:
-            job.kill()
-            whole[goal] = gave_up[1]
-            out_of_reach.append(goal)
-            say(f"[{clock():5.1f}s] pha 2: sau {gave_up[0]} giây dải {goal} bộ còn dư {gave_up[1] - inst.L:.1f} mm, "
-                f"không kịp nén nốt: dừng sớm")
-            return False
-        if not job.done():
-            job.kill()
-            return True
-        sol = job.result()
+            f"nén cả dải bằng {slots} vùng song song, {secs} giây"
+            + (f" ({exact} giây cuối theo đúng hình mảnh)" if exact else ""))
+        # sparrow's strip keeps a wall gap at both ends that the fabric does not need
+        target = inst.L + 2 * sb.EDGE_ROOM - TARGET_SLACK
+        seen, t0, sol = [], 0, None       # seen: (seconds into the squeeze, strip width) over both runs
+        stages = [(secs - exact, whole_options)] + ([(exact, whole_options + EXACT_OPTIONS)] if exact else [])
+        for run_secs, options in stages:
+            job = sb.SparrowJob(sb.to_ext(inst, goal, sep, name="whole"), run_secs, workers_each, next(seeds),
+                                sol or warm, target, windows=slots, extra=options)
+            running[job] = goal
+            look, gave_up = time.time() + 1, None
+            while not job.done() and time.time() < hard_stop:
+                time.sleep(POLL)
+                if time.time() >= look:      # read sparrow's log once a second
+                    look = time.time() + 1
+                    now = seen + [(t0 + t, w) for t, w in job.progress()]
+                    if now and GIVE_UP_AFTER <= now[-1][0] <= secs - GIVE_UP_WINDOW:
+                        t, w = now[-1]
+                        before = [p for p in now if p[0] <= t - GIVE_UP_WINDOW]
+                        pace = (before[-1][1] - w) / (t - before[-1][0]) if before else 0.0
+                        if w - inst.L > (secs - t + GIVE_UP_ROUND) * max(GIVE_UP_RATE, GIVE_UP_PACE * pace):
+                            gave_up = t, w
+                            break
+            del running[job]
+            if gave_up:
+                job.kill()
+                whole[goal] = gave_up[1]
+                out_of_reach.append(goal)
+                say(f"[{clock():5.1f}s] pha 2: sau {gave_up[0]} giây dải {goal} bộ còn dư "
+                    f"{gave_up[1] - inst.L:.1f} mm, không kịp nén nốt: dừng sớm")
+                return False
+            if not job.done():
+                job.kill()
+                break
+            seen += [(t0 + t, w) for t, w in job.progress()]
+            t0 += run_secs
+            out = job.result()
+            if out is None:
+                break
+            sol = out
+            if sol["strip_width"] <= target:
+                break
         if sol is None:
             say(f"[{clock():5.1f}s] pha 2: sparrow không trả về dải nào")
             return True
