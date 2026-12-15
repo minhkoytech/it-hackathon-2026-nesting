@@ -23,6 +23,10 @@ EXE_NAME = "sparrow.exe" if sys.platform == "win32" else "sparrow"      # cargo'
 PLAIN_EXE = os.path.join(ROOT, "engines", "sparrow", "target", "release", EXE_NAME)
 SIMD_EXE = os.path.join(ROOT, "engines", "sparrow", "target-v3", "release", EXE_NAME)   # ~1.7x faster, needs AVX2
 CIRCLE_SIDES = 64
+# sparrow keeps every piece min_item_separation away from the strip's walls as well, but the fabric's edges need no gap
+# (2 mm of the 1500 mm were lost): sparrow's strip is this much taller at both edges, its y this much higher than ours.
+# Needs a separation of at least EDGE_ROOM (separation() gives GAP + 0.02)
+EDGE_ROOM = GAP + 0.01
 # a --windows run logs its strip width when it starts and after every merge round, "[INFO] [hh:mm:ss] <main> [WIN] ..."
 _WIN_WIDTH = re.compile(r"\[(\d+):(\d+):(\d+)\] <main> \[WIN\] (?:start: [\d.]+|round \d+: .*?merged [\d.]+) -> ([\d.]+)")
 
@@ -98,7 +102,7 @@ def to_ext(inst, n, separation, name="inst", rotation="continuous"):
             rot = {"mode": "discrete", "angles": rotation(pt) if callable(rotation) else rotation}
         items.append({"id": ti, "demand": pt.quantity * n, "orientation": {"rotation": rot},
                       "shape": {"type": "simple_polygon", "data": _shape(pt)}})
-    return {"name": name, "min_item_separation": separation, "strip_height": inst.W, "items": items}
+    return {"name": name, "min_item_separation": separation, "strip_height": inst.W + 2 * EDGE_ROOM, "items": items}
 
 
 class SparrowJob:
@@ -199,6 +203,7 @@ def placed_geometry(inst, item):
     th = math.radians(tr["rotation"])
     c, s = math.cos(th), math.sin(th)
     tx, ty = tr["translation"]
+    ty -= EDGE_ROOM
     if pt.is_circle:
         return ti, None, (tx, ty)          # circle polygon is centred on the origin
     verts = [(c * x - s * y + tx, s * x + c * y + ty) for x, y in pt.vertices]
@@ -302,11 +307,11 @@ def to_sparrow_solution(inst, solution, extra_sets=1, gap=2.0):
         pt = inst.pieces[ti]
         if pt.is_circle:
             cx, cy = pl["center"]
-            items.append({"item_id": ti, "transformation": {"rotation": 0.0, "translation": [cx, cy]}})
+            items.append({"item_id": ti, "transformation": {"rotation": 0.0, "translation": [cx, cy + EDGE_ROOM]}})
             right = max(right, cx + pt.radius)
         else:
             rot, (tx, ty) = _pose(pt.vertices, pl["vertices"])
-            items.append({"item_id": ti, "transformation": {"rotation": rot, "translation": [tx, ty]}})
+            items.append({"item_id": ti, "transformation": {"rotation": rot, "translation": [tx, ty + EDGE_ROOM]}})
             right = max(right, max(x for x, _ in pl["vertices"]))
     # extra pieces: tallest first, in columns of height W beyond the current layout
     extra = []
@@ -327,7 +332,7 @@ def to_sparrow_solution(inst, solution, extra_sets=1, gap=2.0):
         w, h = x1 - x0, y1 - y0
         if y + h > inst.W - gap and y > gap:
             col_x, col_w, y = col_x + col_w + gap, 0.0, gap
-        items.append({"item_id": ti, "transformation": {"rotation": rot, "translation": [col_x - x0, y - y0]}})
+        items.append({"item_id": ti, "transformation": {"rotation": rot, "translation": [col_x - x0, y - y0 + EDGE_ROOM]}})
         col_w = max(col_w, w)
         y += h + gap
     width = col_x + col_w + gap
