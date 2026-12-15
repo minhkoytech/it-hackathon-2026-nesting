@@ -71,6 +71,8 @@ giữ ở v10: đo bằng "bộ lẻ" trên nhiều bộ hơn thì nó có lợi
 \- Sau v9: khối chỉ một loại mảnh, nhân bản đoạn nén tốt nhất của dải, đổi chỗ hai mảnh lớn khi nén cả dải: không lợi.\
 \- Sau v11: dò một bước quanh các hằng số của v11, khối to hơn (40, 55 mảnh), nén cả dải bằng nhiều lượt sparrow song song,
 đều không lợi; cách riêng cho mảnh dài, hẹp thì chưa đáng làm. Xem **Đã thử sau v11**.\
+\- Sau v15: cho pha 1 (xếp khối) chạy 12 giây cuối theo đúng hình mảnh như pha 2 thì khối chỉ ngắn hơn 0,06%, trong khi chia
+lượt xếp khối làm hai có vẻ còn mất nhiều hơn thế. Xem cuối mục **v15**.\
 \- Chạy lại v8 không đổi gì đã lệch 393 ↔ 394, nên hơn kém 1 bộ chưa phải là cải tiến.
 
 ### Theo NOTE của nhóm và AI
@@ -371,6 +373,13 @@ dư nhiều hơn. Hơn 1 bộ vẫn nằm trong mức may rủi, nhưng phần l
 bộ, `one_circle_7000` 5158 → **5173**, `statement_example` 441 → **442** (mảnh nhỏ thì 2 mm bề rộng cũng đủ thêm mảnh);
 `scale060_000000` 87 → 86 (lần này nén dải 87 bộ không kịp, còn dư 10 mm). Các đầu vào khác bằng v11, và 7 đầu vào xong sớm hơn
 12-36 giây nhờ các luật dừng sớm của v12-v14.
+
+**Đã thử sau v15: đúng hình mảnh ở pha 1.** Trên 16 bộ train chưa dùng để đo, 5 cỡ khối chạy song song như pha 1: xếp 55 giây,
+rồi chạy tiếp 12 giây theo hình làm to (BS) hoặc theo đúng hình mảnh (BE), so với một lượt 67 giây liền như solver đang làm (C).
+BE hơn BS **0,008 ± 0,004 bộ lẻ** mỗi bộ đề (khối ngắn hơn 0,056%, hơn ở 13/16 bộ đề), nhỏ hơn 0,01 bộ. Nhưng chạy tiếp 12 giây
+sau khi dừng chỉ thêm 0,004 bộ lẻ, trong khi C hơn lượt 55 giây ~0,06 (± 0,05: hai lượt độc lập nên lệch nhiều). Vậy chia lượt xếp
+khối làm hai mất nhiều hơn phần được, nên pha 1 vẫn một lượt dài với hình làm to. Có thể vì mép khối vốn đã được trượt sát
+theo hình chính xác khi ghép, nên phần mảnh to ra ở pha 1 ít ảnh hưởng hơn ở pha 2.
 
 #### v13 và v14: bỏ nén giữa chừng
 
