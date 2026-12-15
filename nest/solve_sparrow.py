@@ -253,12 +253,14 @@ WHOLE_MAX_PIECES = 1200    # bigger strips take too much memory and time per ste
 HOPELESS_SHARE = 0.04      # phase B ends when one more set overshoots the fabric by more than this share of it (240 mm):
                            # in 320 whole-strip squeezes of training sets the largest start that still gained a set
                            # was 120 mm, and no squeeze took off more than 165 mm in 36 s. Ending early wins ties,
-                           # which go to the faster run. Set it to 1 to squeeze anyway (for comparing settings)
+                           # which go to the faster run. Not when the greedy floor beat every block line-up: such
+                           # blocks are loose (thin slivers: 7600 mm off in 34 s). Set it to 1e9 to squeeze anyway
 GIVE_UP_AFTER = 12         # s into a whole-strip squeeze, phase B also ends once the strip still overshoots the fabric
-GIVE_UP_RATE = 3.0         # by more than this many mm per second the squeeze has left (plus the ~3 s merge round under
-GIVE_UP_ROUND = 3          # way): in 123 squeezes (46 training strips, 40 measured sets) no strip took off more than
-                           # 1.23 mm per such second after 12 s, and no success needed more. Set the rate to 1e9 to
-                           # squeeze to the end (for comparing settings)
+GIVE_UP_RATE = 3.0         # by more than the seconds the squeeze has left (+3 s for the merge round under way) times
+GIVE_UP_PACE = 2           # this many mm/s, or this many times its pace over the last 6 s if faster (an odd input
+GIVE_UP_ROUND = 3          # gained a set squeezing 5 mm/s), but not in its last 6 s. In 117 recorded squeezes
+GIVE_UP_WINDOW = 6         # (training strips, the 40 measured sets, odd inputs) every success kept at least 2.3 times
+                           # the room it needed. Set the rate to 1e9 to squeeze to the end (for comparing settings)
 WHOLE_STOP_SECONDS = 2     # whole-strip runs watch the clock, but end with a merge and writing the answer
 PROMPT_STOP_SECONDS = 1    # OVERSHOOT_SECONDS for a sparrow that watches the clock (the one with windows)
 BLOCK_OPTIONS = ("--expl-patience", "1", "50",  # sparrow's 3 strikes x 200 iterations suit 20 min runs: in 60 s
@@ -412,7 +414,7 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
             return False
         lu = lineups()
         over, seq = lu.plan(goal)
-        if seq and over > HOPELESS_SHARE * inst.L:
+        if seq and over > HOPELESS_SHARE * inst.L and best["src"] != "solver nền":
             out_of_reach.append(goal)
             say(f"[{clock():5.1f}s] pha 2: {goal} bộ = {lu.describe(seq)}, dư {over:.1f} mm: quá xa để nén vừa, dừng sớm")
             return False
@@ -433,9 +435,11 @@ def solve(inst, time_limit=110, threads=None, margin=0.02, seed=0, log=None,
             if time.time() >= look:      # read sparrow's log once a second
                 look = time.time() + 1
                 seen = job.progress()
-                if seen and seen[-1][0] >= GIVE_UP_AFTER:
+                if seen and GIVE_UP_AFTER <= seen[-1][0] <= secs - GIVE_UP_WINDOW:
                     t, w = seen[-1]
-                    if w - inst.L > GIVE_UP_RATE * (secs - t + GIVE_UP_ROUND):
+                    before = [p for p in seen if p[0] <= t - GIVE_UP_WINDOW]
+                    pace = (before[-1][1] - w) / (t - before[-1][0]) if before else 0.0
+                    if w - inst.L > (secs - t + GIVE_UP_ROUND) * max(GIVE_UP_RATE, GIVE_UP_PACE * pace):
                         gave_up = t, w
                         break
         del running[job]
