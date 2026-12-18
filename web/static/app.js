@@ -1171,7 +1171,9 @@ async function init() {
     state.info = await api("/api/info");
   } catch { state.info = { sparrow: false, time_limit_max: 120 }; }
   const ok = state.info.sparrow;
-  $("engineStatus").innerHTML = `<span class="dot ${ok ? "ok" : "off"}"></span>Thuật toán mạnh: ${ok ? "sẵn sàng" : "chưa build sparrow"}`;
+  // the header shows only the team name; this line appears only when the strong solver is missing
+  $("engineStatus").innerHTML = `<span class="dot off"></span>Thuật toán mạnh: chưa build sparrow`;
+  $("engineStatus").hidden = ok;
   if (!ok) {
     $("strongEngine").title = "Sparrow chưa build: dùng Model 2 (cần numba), hoặc solver nền nếu thiếu numba; thường ít bộ hơn";
   }
