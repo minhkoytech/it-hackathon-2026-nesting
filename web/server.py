@@ -342,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
             name = os.path.basename(url.path)
             path = os.path.join(STATIC, name)
             types = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-                     ".svg": "image/svg+xml"}
+                     ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png"}
             ext = os.path.splitext(name)[1]
             if ext in types and os.path.isfile(path):
                 return self.send_file(path, types[ext])

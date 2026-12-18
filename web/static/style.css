@@ -58,19 +58,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-size: 12.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
 }
 
-/* ---------- hero: the team name in the middle of a real layout from the solver (scripts/hero_marker.py) */
+/* ---------- hero: the team name in the middle of a linen band (web/static/linen.jpg, a mirrored 2 x 2 tile) */
 .hero {
   position: relative; overflow: hidden; isolation: isolate;
   display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px;
-  margin: 26px 32px 4px; padding: 54px 24px 46px; background: var(--paper); border-top: 5px solid var(--sage);
+  margin: 26px 32px 4px; padding: 54px 24px 46px; background: #cfc7ba; border-top: 5px solid var(--forest);
 }
-.hero::before {          /* the marker: pieces of 22 sets nested on the 6000 x 1500 fabric */
+.hero::before {
   content: ""; position: absolute; inset: 0; z-index: -2;
-  background: url("/static/marker.svg") center / cover no-repeat; opacity: .75;
+  background: url("/static/linen.jpg") center / 894px repeat;
 }
-.hero::after {           /* fades the marker behind the name so it reads */
+.hero::after {           /* light in the middle, a little shade at the edges, like cloth under a lamp */
   content: ""; position: absolute; inset: 0; z-index: -1;
-  background: radial-gradient(ellipse 42% 78% at 50% 50%, var(--paper) 45%, rgba(244, 244, 241, .55) 78%, rgba(244, 244, 241, 0) 100%);
+  background: radial-gradient(ellipse 55% 90% at 50% 50%, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 70%),
+              linear-gradient(90deg, rgba(60, 50, 40, .12), rgba(60, 50, 40, 0) 18%, rgba(60, 50, 40, 0) 82%, rgba(60, 50, 40, .12));
 }
 .team { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .team .eyebrow { display: flex; align-items: center; gap: 14px; font-size: 15px; color: var(--ink); }
@@ -78,10 +79,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .team-name {
   display: inline-block; padding: 14px 32px 12px; background: var(--forest); color: var(--forest-ink);
   font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(44px, 8.5vw, 124px);
-  line-height: 1; letter-spacing: .02em; white-space: nowrap; box-shadow: 10px 10px 0 var(--sage-light);
+  line-height: 1; letter-spacing: .02em; white-space: nowrap; box-shadow: 10px 10px 0 rgba(27, 38, 32, .3);
 }
 .team-name .team-code { color: var(--sage-light); }
-.hero h1 { margin-top: 8px; font-size: clamp(24px, 2.6vw, 34px); letter-spacing: .06em; color: var(--ink-2); }
+.hero h1 { margin-top: 8px; font-size: clamp(24px, 2.6vw, 34px); letter-spacing: .06em; color: var(--ink); }
 .engine-status {
   display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: .14em;
   text-transform: uppercase; color: #333;
@@ -91,7 +92,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .dot.off { background: var(--critical); }
 @media (max-width: 1050px) {
   .hero { margin: 18px 18px 4px; padding: 38px 14px 32px; }
-  .team-name { padding: 12px 22px 10px; box-shadow: 7px 7px 0 var(--sage-light); }
+  .team-name { padding: 12px 22px 10px; box-shadow: 7px 7px 0 rgba(27, 38, 32, .3); }
 }
 
 /* ---------- layout */
