@@ -15,8 +15,9 @@ mỗi bộ. Chi tiết ở mục **Kết quả** bên dưới.
 
 ### Hiện tại
 
-\- **v16** (v15, pha 2 xét bỏ nén từ giây 6 thay vì 12) là bản hiện tại: số bộ như v15, nhanh hơn ~0,7 giây/bộ đề. Xem cuối
-mục **v13 và v14: bỏ nén giữa chừng**.\
+\- **v16** (v15, pha 2 xét bỏ nén từ giây 6 thay vì 12) là bản hiện tại. 40 bộ train: **812 bộ** (v15: 810), trung bình
+**80,6 giây**, lâu nhất 104,5 giây, 40/40 hợp lệ; 20 bộ đo chính: **401 bộ**, dùng 83,7% vải. Hơn v15 2 bộ là trong mức may rủi.
+Xem cuối mục **v13 và v14: bỏ nén giữa chừng**.\
 \- **v15** (v14 + mảnh được nằm sát mép vải, pha 2 dừng ngay khi dải vừa thật, 12 giây nén cuối theo đúng hình mảnh). 40 bộ train: **810 bộ** (v13: 809), trung bình **81 giây**, 40/40 hợp lệ. 18 đầu vào lạ đều hợp lệ, lâu nhất 109,2
 giây; hơn v11 ở 3 đầu vào nhiều mảnh nhỏ (`small_set_7500`: 3317 → 3354 bộ). Xem **v15: sát mép vải và hình mảnh chính xác**.\
 \- **v14** (v13 với hai luật dừng sớm chịu được dải nén nhanh). Số bộ như v12, trung bình ~83 giây trên 40 bộ train, và không
@@ -55,11 +56,14 @@ bộ), và máy 8 luồng không còn dừng ở giây 44 (10 bộ, 6 luồng: 2
 | v9: nén cả tấm vải ở nhiều vùng song song | 397 | 82,8% |
 | v11: sparrow bản SIMD, các hằng số của sparrow chỉnh lại | 397 | 82,8% |
 | v12: v11 + dừng sớm khi không thể thêm bộ (nhanh hơn ~15 s/bộ) | 400\* | 83,6% |
-| v13: v12 + bỏ nén giữa chừng khi không kịp (nhanh hơn ~9 s/bộ) | 398\* | 83,3% |
-| v14: v13, luật dừng sớm chịu được dải nén nhanh (nhanh hơn ~8 s/bộ) | 398\* | 83,3% |
-| **v15**: v14 + sát mép vải, 12 giây nén cuối theo đúng hình mảnh | **399**\* | **83,3%** |
+| v13: v12 + bỏ nén giữa chừng khi không kịp (nhanh hơn ~9 s/bộ) | 398\* | 83,1% |
+| v14: v13, luật dừng sớm chịu được dải nén nhanh (nhanh hơn ~8 s/bộ) | 398\*\* | 83,3% |
+| v15: v14 + sát mép vải, 12 giây nén cuối theo đúng hình mảnh | 399\* | 83,3% |
+| **v16**: v15, xét bỏ nén từ giây 6 thay vì 12 | **401**\* | **83,7%** |
 
-\* v12-v15 xếp như v11; chênh vài bộ giữa các lần chạy là may rủi của pha 1 (v12 chạy lại: 398).
+\* v12-v16 xếp khối như v11 (từ v15 mảnh được nằm sát mép vải); chênh vài bộ giữa các lần chạy là may rủi của pha 1 (v12 chạy
+lại: 398 bộ, 83,3%).\
+\*\* v14 không chạy riêng trên 20 bộ này: số tính từ lần chạy lại v12, xem **v13 và v14: bỏ nén giữa chừng**.
 
 Bước tăng lớn nhất là xếp theo khối (v6, +20 bộ). v10 và v11 không thêm bộ nào trên 20 bộ đo chính, nhưng xếp dày hơn ~0,8%
 (406,00 → 409,07 bộ lẻ), và trên 20 bộ chưa dùng để chỉnh thì thêm được bộ (406 → 412, qua nhiều lần đo).
@@ -364,7 +368,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | Baseline, 8 góc | 71,0% | 339 | 20/20 |
 | Baseline, 16 góc | 66,1% | 306 | 20/20 |
 
-### Solver mạnh: từ v1 tới v11
+### Solver mạnh: từ v1 tới v16
 
 20 bộ train như trên, máy 16 nhân / 22 luồng:
 
@@ -380,9 +384,12 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | sparrow v9: pha 2 nén cả dải n+1 bộ ở nhiều vùng song song | ≤ 106 s | 82,8% | 397 | 20/20 |
 | sparrow v11: v9 + bản SIMD + hằng số của sparrow chỉnh lại | ≤ 105 s | 82,8% | 397 | 20/20 |
 | sparrow v12: v11 + dừng sớm khi không thể thêm bộ | TB 91 s, ≤ 105 s | 83,6% | 400\* | 20/20 |
-| sparrow v13: v12 + bỏ nén giữa chừng khi không kịp | TB ~82 s, ≤ 105 s | 83,3% | 398\* | 20/20 |
-| sparrow v14: v13, luật dừng sớm chịu được dải nén nhanh | TB ~83 s, ≤ 105 s | 83,3% | 398\* | 20/20 |
-| **sparrow v15: v14 + sát mép vải, dừng khi vừa thật, 12 giây cuối theo đúng hình mảnh** | TB ~81 s, ≤ 106 s | **83,3%** | **399**\* | 20/20 |
+| sparrow v13: v12 + bỏ nén giữa chừng khi không kịp | TB 81 s, ≤ 96 s | 83,1% | 398\* | 20/20 |
+| sparrow v14: v13, luật dừng sớm chịu được dải nén nhanh | TB ~83 s, ≤ 105 s (tính từ v12 chạy lại) | 83,3% | 398\*\* | - |
+| sparrow v15: v14 + sát mép vải, dừng khi vừa thật, 12 giây cuối theo đúng hình mảnh | TB 82 s, ≤ 106 s | 83,3% | 399\* | 20/20 |
+| **sparrow v16: v15, xét bỏ nén từ giây 6 thay vì 12** | TB 82 s, ≤ 105 s | **83,7%** | **401**\* | 20/20 |
+
+\*, \*\*: xem chú thích ở bảng **Các bước tăng chính**.
 
 v6 không kém v5 ở bộ nào, hơn ở 17/20 bộ (`set_000250` +3, `set_000600` +2). So với solver nền: +48 bộ trên 20 bộ đề.
 
@@ -479,6 +486,21 @@ coi tốc độ là 0 rồi bỏ khi còn dư 110 mm. Giờ luật chỉ bỏ kh
 sớm 1 giây tới trễ 4 giây: vẫn không bỏ nhầm lần nào. Chạy thử (`out/v16_try`, `out/v16_try2`, `out/stress/v16_try*`): 4 bộ
 train và 3 đầu vào lạ đều hợp lệ, số bộ như v15; `set_000125` và `set_000575` bỏ ở giây 6 thay vì 12, `v256_negative` được nén
 tới cuối (109,3 giây).
+
+Chạy đủ 40 bộ train (`out/v16_40`):
+
+| 40 bộ train | v15 | v16 |
+|---|---|---|
+| Tổng số bộ | 810 | **812** |
+| 20 bộ đo chính | 399 (83,3% vải) | **401** (83,7% vải) |
+| Thời gian trung bình | 81,0 giây | **80,6 giây** |
+| Lâu nhất | 105,5 giây | 104,5 giây |
+| Hợp lệ | 40/40 | 40/40 |
+| Lần nén thêm được bộ | 10 | 13 |
+| Lần nén bỏ giữa chừng | 23, sớm nhất ở giây 12 | 22, sớm nhất ở giây 6 |
+
+Hơn v15 1 bộ ở `set_000075`, `set_000300`, `set_000450`, kém 1 bộ ở `set_000625`. Luật mới chỉ cho bỏ nén sớm hơn chứ không xếp
+dày hơn, nên 2 bộ hơn là may rủi của pha 1. Thời gian trung bình giảm 0,4 giây/bộ đề, cũng nhỏ so với chênh lệch giữa các lần chạy.
 
 #### v12: dừng sớm
 
