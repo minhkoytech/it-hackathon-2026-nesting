@@ -1122,7 +1122,6 @@ function newChat() {
 function setupAgent(info) {
   if (!info || !info.enabled) {      // no Claude API on this server (the server console says why)
     $("agentCard").hidden = true;
-    $("agentFooter").hidden = true;
     return;
   }
   $("agentForm").addEventListener("submit", (e) => { e.preventDefault(); agentSend($("agentInput").value); });
