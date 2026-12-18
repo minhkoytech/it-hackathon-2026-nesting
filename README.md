@@ -225,7 +225,7 @@ Mở http://127.0.0.1:8000 rồi:
 
 1. **Bộ rập:** chọn 1 trong 1000 bộ train, mở tệp JSON hoặc dán JSON. Trang hiện kích thước vải, số loại mảnh, diện tích 1 bộ,
    trần theo diện tích và hình từng loại mảnh.
-2. **Thuật toán:** "Mạnh" (sparrow, tối đa 120 giây), bấm **Xếp vải**. Chế độ "Nhanh" (solver nền 30 giây) đã bỏ.
+2. **Thuật toán:** "Mạnh" (sparrow, 110 giây như lệnh thi), bấm **Xếp vải**. Chế độ "Nhanh" (solver nền 30 giây) đã bỏ.
 3. **Kết quả:** số bộ, % dùng vải, vải thừa, thời gian, trạng thái checker; sơ đồ phóng to/kéo được, rê chuột xem mảnh,
    bấm vào mảnh để làm nổi cả bộ.
 4. **Các bước thuật toán:** nhật ký từng bước của lần chạy (pha 1 xếp khối, pha 2 nén thêm bộ, kết quả), hiện trực tiếp
@@ -237,6 +237,23 @@ Mở http://127.0.0.1:8000 rồi:
 
 Máy chủ Python dùng NumPy và Shapely cho solver/checker (`web/requirements.txt`); giao diện là HTML/CSS/JS thuần
 (`web/static/`). Mỗi lần chỉ chạy một tác vụ xếp vì thuật toán dùng gần hết nhân CPU.
+
+## Link công khai (Cloudflare Tunnel)
+
+Solver cần ~20 luồng CPU trong 110 giây, nên máy chủ miễn phí (Render Free, Vercel) chạy chậm hoặc không chạy được. Cách đơn
+giản nhất là chạy web trên máy mạnh của nhóm rồi mở ra ngoài bằng Cloudflare Tunnel, không cần tài khoản:
+
+1. Cài một lần: `winget install --id Cloudflare.cloudflared` (mở PowerShell mới sau khi cài).
+2. Cửa sổ 1: `python web/server.py --port 8000`
+3. Cửa sổ 2: `cloudflared tunnel --no-autoupdate --url http://localhost:8000`
+4. Trong log của cửa sổ 2 có dòng `https://<tên ngẫu nhiên>.trycloudflare.com`: đó là link công khai.
+
+Link chỉ chạy khi máy bật (không ngủ) và cả hai cửa sổ còn chạy; chạy lại cloudflared thì link đổi. Muốn link cố định thì cần
+tài khoản: ngrok (miễn phí, một tên miền cố định) hoặc Cloudflare với tên miền riêng.
+
+Vì trang mở cho mọi người, máy chủ chỉ nhận đầu vào trong giới hạn của đề (vải ≤ 6000 × 1500 mm, ≤ 30 loại, ≤ 40 mảnh/bộ,
+≤ 256 đỉnh, bán kính ≥ 1), chạy 1 lượt xếp và giữ tối đa 3 lượt chờ (người chờ thấy còn bao nhiêu lượt trước; lượt thứ 5 được
+báo bận), nhớ 30 lần chạy gần nhất, và không gửi chi tiết lỗi ra trang (`MAX_WAITING`, `check_limits` trong `web/server.py`).
 
 ## Deploy Vercel
 
