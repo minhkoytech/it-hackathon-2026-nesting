@@ -102,6 +102,27 @@
         <ul class="errors" id="errors" hidden></ul>
       </div>
 
+      <div class="card agent-card" id="agentCard">
+        <div class="card-head">
+          <h2 class="display">Trợ lý AI</h2>
+          <div class="row-buttons">
+            <button class="btn btn-ghost" id="agentNew" type="button">Cuộc trò chuyện mới</button>
+          </div>
+        </div>
+        <p class="hint" id="agentHint">Hỏi về bộ rập và thuật toán, hoặc nhờ trợ lý xếp vải rồi giải thích kết quả. Trợ lý dùng mô hình Claude (Anthropic) để hiểu câu hỏi và gọi bộ giải của nhóm; sơ đồ và số liệu luôn do bộ giải và checker tạo ra.</p>
+        <div class="chat" id="agentLog" aria-live="polite"></div>
+        <div class="chips" id="agentChips">
+          <button class="chip" type="button">Bộ đang mở tối đa được bao nhiêu bộ?</button>
+          <button class="chip" type="button">Xếp bộ đang mở và giải thích kết quả</button>
+          <button class="chip" type="button">Thuật toán của nhóm hoạt động thế nào?</button>
+        </div>
+        <form class="chat-form" id="agentForm">
+          <textarea id="agentInput" rows="2" maxlength="1500" placeholder="Nhập câu hỏi, Enter để gửi…" aria-label="Câu hỏi cho trợ lý AI"></textarea>
+          <button class="btn btn-primary" id="agentSend" type="submit">Gửi <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="msg msg-error" id="agentError" role="alert" hidden></p>
+      </div>
+
       <div class="card">
         <div class="card-head">
           <h2 class="display">Các bước thuật toán</h2>
@@ -133,8 +154,9 @@
 
   <footer class="footer">
     <span class="eyebrow">Minh bạch</span>
-    <p>Kết quả do thuật toán tối ưu hình học tạo ra, không phải mô hình AI tạo sinh, và luôn được checker kiểm tra lại trước khi hiển thị.
-    Thuật toán “Mạnh” dùng mã nguồn mở sparrow (MIT, có chỉnh sửa: dừng sớm khi dải vừa tấm vải) và jagua-rs (MPL-2.0). Mã của demo được viết với sự hỗ trợ của trợ lý lập trình AI (Claude).</p>
+    <p>Sơ đồ do thuật toán tối ưu hình học tạo ra, không phải mô hình AI tạo sinh, và luôn được checker kiểm tra lại trước khi hiển thị.
+    Thuật toán “Mạnh” dùng mã nguồn mở sparrow (MIT, có chỉnh sửa: dừng sớm khi dải vừa tấm vải) và jagua-rs (MPL-2.0).
+    <span id="agentFooter">Trợ lý AI dùng mô hình Claude (Anthropic) qua Claude API để trả lời và gọi bộ giải; nó không tự vẽ sơ đồ hay tự đặt ra số liệu.</span> Mã của demo được viết với sự hỗ trợ của trợ lý lập trình AI (Claude).</p>
   </footer>
 
   <script src="/static/app.js"></script>

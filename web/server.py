@@ -25,6 +25,8 @@ from nest.checker import check                           # noqa: E402
 from nest.geometry import instance_from_dict             # noqa: E402
 from nest.site_format import to_site                     # noqa: E402
 
+import agent                                             # noqa: E402  (web/agent.py: the AI chat assistant)
+
 STATIC = os.path.join(ROOT, "web", "static")
 TRAIN_CANDIDATES = (
     os.path.join(ROOT, "dataset", "train"),
@@ -151,6 +153,61 @@ def prune_jobs():
     done = sorted((j["created"], k) for k, j in JOBS.items() if j["status"] in ("done", "error"))
     for _, k in done[:max(0, len(done) - KEEP_FINISHED)]:
         del JOBS[k]
+
+
+class QueueFull(ValueError):
+    pass
+
+
+def start_job(inst):
+    """Queues a strong solve of inst (within the problem's limits) and returns its job id."""
+    check_limits(inst)
+    engine, seconds = "strong", STRONG_SECONDS     # one mode since the fast one was dropped
+    job_id = uuid.uuid4().hex[:12]
+    with JOBS_LOCK:
+        busy = len(pending_jobs())
+        if busy > MAX_WAITING:
+            raise QueueFull(f"Máy chủ đang bận: đã có {busy} lượt xếp đang chạy hoặc chờ. "
+                            "Mỗi lượt mất khoảng 2 phút, vui lòng thử lại sau.")
+        prune_jobs()
+        JOBS[job_id] = {"status": "queued", "engine": engine, "budget": seconds, "log": [],
+                        "started": None, "created": time.time(), "events": [],
+                        "cond": threading.Condition()}
+    threading.Thread(target=run_job, args=(job_id, inst, engine, seconds), daemon=True).start()
+    return job_id
+
+
+class AgentHost:
+    """What the AI assistant (web/agent.py) may do on this server: read a set, solve it, wait for the solve."""
+
+    @staticmethod
+    def load(name, page_input):
+        """(label, instance, train file name or None): the page's own JSON, or a train set by name."""
+        if page_input is not None:
+            return name or "JSON trên trang", instance_from_dict(page_input), None
+        fname = (name or "").strip()
+        fname = fname if fname.endswith(".json") else fname + ".json"
+        if not SAMPLE_RE.match(fname):
+            raise ValueError(f"Không có bộ train tên “{name}”. Tên đúng có dạng set_000250.")
+        path = os.path.join(train_dir(), fname)
+        if not os.path.isfile(path):
+            raise ValueError(f"Máy chủ không có bộ {fname}.")
+        with open(path, encoding="utf-8") as f:
+            return fname, instance_from_dict(json.load(f)), fname
+
+    summarize = staticmethod(summarize)
+    start = staticmethod(start_job)
+
+    @staticmethod
+    def wait(job_id, timeout):
+        job = JOBS.get(job_id)
+        if job is None:
+            return {"status": "error", "error": "Lượt xếp đã bị xóa khỏi máy chủ."}
+        deadline = time.time() + timeout
+        with job["cond"]:
+            while job["status"] not in ("done", "error") and time.time() < deadline:
+                job["cond"].wait(1.0)
+        return {k: job.get(k) for k in ("status", "result", "log", "error")}
 
 
 def run_job(job_id, inst, engine, seconds):
@@ -295,7 +352,17 @@ class Handler(BaseHTTPRequestHandler):
                 "sparrow": sparrow_available(),
                 "strong_seconds": STRONG_SECONDS,
                 "time_limit_max": TIME_LIMIT_MAX,
+                "agent": agent.status(),
             })
+        if url.path == "/api/agent":
+            try:
+                since = max(0, int((q.get("since") or ["0"])[0]))
+            except ValueError:
+                since = 0
+            out = agent.events((q.get("id") or [""])[0], since)
+            if out is None:
+                return self.send_error_json("Cuộc trò chuyện đã hết hạn.", HTTPStatus.NOT_FOUND)
+            return self.send_json(out)
         if url.path == "/api/samples":
             tdir = train_dir()
             names = sorted(f for f in os.listdir(tdir) if SAMPLE_RE.match(f)) if os.path.isdir(tdir) else []
@@ -330,23 +397,21 @@ class Handler(BaseHTTPRequestHandler):
                 inst = instance_from_dict(body.get("input"))
                 return self.send_json({"summary": summarize(inst)})
             if url.path == "/api/solve":
-                inst = instance_from_dict(body.get("input"))
-                check_limits(inst)
-                engine, seconds = "strong", STRONG_SECONDS     # one mode since the fast one was dropped
-                job_id = uuid.uuid4().hex[:12]
-                with JOBS_LOCK:
-                    busy = len(pending_jobs())
-                    if busy <= MAX_WAITING:
-                        prune_jobs()
-                        JOBS[job_id] = {"status": "queued", "engine": engine, "budget": seconds, "log": [],
-                                        "started": None, "created": time.time(), "events": [],
-                                        "cond": threading.Condition()}
-                if busy > MAX_WAITING:
-                    return self.send_error_json(f"Máy chủ đang bận: đã có {busy} lượt xếp đang chạy hoặc chờ. "
-                                                "Mỗi lượt mất khoảng 2 phút, vui lòng thử lại sau.",
-                                                HTTPStatus.TOO_MANY_REQUESTS)
-                threading.Thread(target=run_job, args=(job_id, inst, engine, seconds), daemon=True).start()
-                return self.send_json({"job_id": job_id})
+                try:
+                    return self.send_json({"job_id": start_job(instance_from_dict(body.get("input")))})
+                except QueueFull as e:
+                    return self.send_error_json(str(e), HTTPStatus.TOO_MANY_REQUESTS)
+            if url.path == "/api/agent":
+                page = body.get("page") or {}
+                page_input = page.get("input")
+                if page_input is not None and not isinstance(page_input, dict):
+                    raise ValueError("Dữ liệu trang không hợp lệ.")
+                try:
+                    chat_id = agent.start_turn(AgentHost, body.get("chat_id"), body.get("message"),
+                                               str(page.get("name") or "")[:120] or None, page_input)
+                except agent.Busy as e:
+                    return self.send_error_json(str(e), HTTPStatus.TOO_MANY_REQUESTS)
+                return self.send_json({"chat_id": chat_id})
             if url.path == "/api/check":
                 inst = instance_from_dict(body.get("input"))
                 sol = body.get("solution")
@@ -368,6 +433,11 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")   # messages are Vietnamese; Windows consoles default to cp1252
     ensure_dataset()
+
+    def say_agent():       # checks the Claude API once at start, so the first page load does not wait for it
+        st = agent.status()
+        print(f"Trợ lý AI: bật ({st['model']})" if st["enabled"] else f"Trợ lý AI: tắt, {st['reason']}", flush=True)
+    threading.Thread(target=say_agent, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", a.port), Handler)
     print(f"Web demo: http://0.0.0.0:{a.port}", flush=True)
     srv.serve_forever()

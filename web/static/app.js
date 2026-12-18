@@ -890,6 +890,24 @@ function selectedEngine() { return document.querySelector("input[name=engine]:ch
 async function solve() {
   if (!state.input) { showInputError("Hãy chọn hoặc nạp một bộ rập trước."); return; }
   const engine = selectedEngine();
+  $("solveBtn").disabled = true;
+  let jobId;
+  try {
+    jobId = (await api("/api/solve", { input: state.input, engine })).job_id;
+  } catch (e) {
+    $("progress").hidden = false;
+    $("progressTitle").textContent = `Lỗi: ${e.message}`;
+    $("progressFill").style.width = "0%";
+    $("progressTime").textContent = "";
+    setSteps(`Lỗi · ${state.inputName}: ${e.message}`, null);
+    $("solveBtn").disabled = false;
+    return;
+  }
+  await followJob(jobId, engine);
+}
+
+// Shows a solve live (started by the button or by the AI assistant) and adds it to the runs when it ends.
+async function followJob(jobId, engine = "strong") {
   const time = MODE_RUNTIME[engine];
   $("solveBtn").disabled = true;
   const prog = $("progress");
@@ -912,9 +930,8 @@ async function solve() {
   };
 
   try {
-    const { job_id } = await api("/api/solve", { input: state.input, engine });
     await new Promise((resolve, reject) => {
-      const es = new EventSource(`/api/stream?id=${encodeURIComponent(job_id)}`);
+      const es = new EventSource(`/api/stream?id=${encodeURIComponent(jobId)}`);
       live.es = es;
       let finished = false;
       let cancelled = false;
@@ -1003,6 +1020,122 @@ async function solve() {
   }
 }
 
+/* ------------------------------------------------------------------ AI assistant */
+
+// The server runs the conversation (web/agent.py); the page sends a message, then polls for what happened:
+// text from the assistant, a tool it is running, a solve to follow live, an error, and the end of the turn.
+const chat = { id: null, since: 0, busy: false, timer: null, status: null };
+
+function chatAdd(kind, text) {
+  const log = $("agentLog");
+  const el = document.createElement("div");
+  el.className = `chat-msg chat-${kind}`;
+  el.textContent = text;
+  if (chat.status && chat.status.parentNode === log) log.insertBefore(el, chat.status); else log.append(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+function setChatStatus(text) {
+  if (!text) { if (chat.status) chat.status.remove(); chat.status = null; return; }
+  if (!chat.status) { chat.status = chatAdd("status", text); return; }
+  chat.status.textContent = text;
+}
+
+function setChatBusy(busy) {
+  chat.busy = busy;
+  $("agentSend").disabled = busy;
+  $("agentNew").disabled = busy;
+  $("agentChips").querySelectorAll(".chip").forEach((b) => { b.disabled = busy; });
+}
+
+function showChatError(msg) {
+  const el = $("agentError");
+  el.textContent = msg || "";
+  el.hidden = !msg;
+}
+
+// the train set by name, or the page's own JSON when it came from a file or a paste
+function pageContext() {
+  if (!state.input) return { name: null, input: null };
+  const isSample = [...$("sampleSelect").options].some((o) => o.value && o.value === state.inputName);
+  return { name: state.inputName, input: isSample ? null : state.input };
+}
+
+async function agentSend(text) {
+  text = (text || "").trim();
+  if (!text || chat.busy) return;
+  showChatError("");
+  chatAdd("user", text);
+  $("agentInput").value = "";
+  setChatBusy(true);
+  try {
+    const r = await api("/api/agent", { chat_id: chat.id, message: text, page: pageContext() });
+    if (r.chat_id !== chat.id) { chat.id = r.chat_id; chat.since = 0; }
+    setChatStatus("Trợ lý đang suy nghĩ…");
+    pollChat();
+  } catch (e) {
+    setChatBusy(false);
+    showChatError(e.message);
+  }
+}
+
+async function pollChat() {
+  clearTimeout(chat.timer);
+  let data;
+  try {
+    data = await api(`/api/agent?id=${encodeURIComponent(chat.id)}&since=${chat.since}`);
+  } catch (e) {
+    setChatStatus(null);
+    setChatBusy(false);
+    showChatError(e.message);
+    return;
+  }
+  let done = false;
+  for (const ev of data.events) {
+    chat.since += 1;
+    if (ev.type === "text") chatAdd("assistant", ev.text.replace(/\*\*(.+?)\*\*/g, "$1"));
+    else if (ev.type === "tool") setChatStatus(`${ev.text}…`);
+    else if (ev.type === "job") { setChatStatus(`Đang xếp ${ev.name}, sơ đồ hiện trực tiếp ở trên…`); agentFollow(ev); }
+    else if (ev.type === "error") chatAdd("error", ev.text);
+    else if (ev.type === "done") done = true;
+  }
+  if (done) { setChatStatus(null); setChatBusy(false); $("agentInput").focus(); }
+  else chat.timer = setTimeout(pollChat, 800);
+}
+
+// a solve started by the assistant: open its train set if the page shows another one, then show it live
+async function agentFollow(ev) {
+  if (live.active) return;      // the page is already showing a solve; the run still ends up in the chat
+  if (ev.sample && ev.sample !== state.inputName) await loadSample(ev.sample);
+  followJob(ev.job_id, "strong");
+}
+
+function newChat() {
+  if (chat.busy) return;
+  clearTimeout(chat.timer);
+  chat.id = null; chat.since = 0; chat.status = null;
+  $("agentLog").innerHTML = "";
+  showChatError("");
+}
+
+function setupAgent(info) {
+  if (!info || !info.enabled) {      // no Claude API on this server (the server console says why)
+    $("agentCard").hidden = true;
+    $("agentFooter").hidden = true;
+    return;
+  }
+  $("agentForm").addEventListener("submit", (e) => { e.preventDefault(); agentSend($("agentInput").value); });
+  $("agentInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); agentSend($("agentInput").value); }
+  });
+  $("agentChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".chip");
+    if (b) agentSend(b.textContent);
+  });
+  $("agentNew").addEventListener("click", newChat);
+}
+
 /* ------------------------------------------------------------------ files */
 
 function readJsonFile(file) {
@@ -1044,6 +1177,7 @@ async function init() {
     $("strongEngine").title = "Sparrow chưa build: dùng Model 2 (cần numba), hoặc solver nền nếu thiếu numba; thường ít bộ hơn";
   }
   $("solveBtn").addEventListener("click", solve);
+  setupAgent(state.info.agent);
   $("dlLog").addEventListener("click", () => {
     const run = state.runs[state.current];
     if (run && run.log && run.log.length) {
