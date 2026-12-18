@@ -64,12 +64,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 34px 32px 26px;
 }
 .kicker { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-bottom: 22px; }
-.hero-stat { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 6px; }
-.hero-stat .big { font-family: var(--display); font-weight: 800; font-size: 118px; line-height: .78; color: #2b2b2b; }
-.hero-stat .small {
-  font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #3a3a3a; line-height: 1.6;
-  padding-bottom: 2px;
+/* the team name: a solid forest block, the first thing on the page */
+.team-name {
+  display: inline-block; margin-bottom: 20px; padding: 12px 24px 10px; background: var(--forest); color: var(--forest-ink);
+  font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(48px, 6.4vw, 84px);
+  line-height: 1; letter-spacing: .02em; box-shadow: 8px 8px 0 var(--sage-light);
 }
+.team-name .team-code { color: var(--sage-light); }
 .hero h1 { font-size: clamp(56px, 9vw, 108px); }
 .hero-side { display: flex; flex-direction: column; gap: 18px; }
 .callout { border-left: 4px solid #2b2b2b; padding: 2px 0 2px 22px; }
@@ -84,7 +85,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .dot.off { background: var(--critical); }
 @media (max-width: 1050px) {
   .hero { grid-template-columns: minmax(0, 1fr); padding: 26px 18px 18px; }
-  .hero-stat .big { font-size: 92px; }
 }
 
 /* ---------- layout */
