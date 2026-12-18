@@ -6,7 +6,7 @@ const PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17
 const OTHER = "#c9c1b2";
 const ENGINE_LABEL = { strong: "Mạnh (sparrow)", upload: "Tệp tải lên" };
 const ENGINE_SHORT = { strong: "Mạnh", upload: "Tệp tải lên" };
-const MODE_RUNTIME = { strong: 120 };
+const MODE_RUNTIME = { strong: 110 };
 const PAD = { left: 290, right: 140, top: 50, bottom: 170 };   // mm around the sheet, for axis labels
 
 const state = {
@@ -930,7 +930,9 @@ async function solve() {
       es.addEventListener("tick", (e) => {
         const d = JSON.parse(e.data);
         if (d.status === "queued") {
-          $("progressTitle").textContent = "Đang chờ lượt chạy trước xong…";
+          $("progressTitle").textContent = d.ahead
+            ? `Đang chờ: còn ${d.ahead} lượt xếp trước (mỗi lượt ~2 phút)…`
+            : "Đang chờ lượt chạy trước xong…";
         } else {
           updateElapsed(d.elapsed);
         }

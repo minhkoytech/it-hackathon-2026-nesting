@@ -34,8 +34,14 @@ TRAIN_CANDIDATES = (
 DATASET_URL = "https://github.com/miqua2308/ITHackathon.git"      # the public train sets; not part of this repo
 SAMPLE_RE = re.compile(r"^set_\d{6}\.json$")
 MAX_BODY = 32 * 1024 * 1024
-STRONG_SECONDS = 120
+STRONG_SECONDS = 110           # like the contest command line (python -m nest.solve_sparrow, --time 110)
 TIME_LIMIT_MAX = STRONG_SECONDS
+# the page can be public (README: "Link công khai"), so it takes only inputs within the problem's limits,
+# queues few solves and forgets old ones
+MAX_WAITING = 3                # solves waiting behind the running one; more are refused until one ends
+KEEP_FINISHED = 30             # finished solves kept for /api/job and /api/stream
+MAX_L, MAX_W = 6000, 1500      # the problem's fabric
+MAX_TYPES, MAX_PIECES, MAX_VERTICES = 30, 40, 256      # the problem's limits on one set
 
 JOBS = {}
 JOBS_LOCK = threading.Lock()
@@ -120,6 +126,33 @@ def drop_until_valid(inst, sol):
     return sol
 
 
+def check_limits(inst):
+    """Refuses inputs beyond the problem's limits (a public page should not take any size)."""
+    if inst.L > MAX_L or inst.W > MAX_W:
+        raise ValueError(f"Tấm vải tối đa {MAX_L} × {MAX_W} mm như đề.")
+    if len(inst.pieces) > MAX_TYPES:
+        raise ValueError(f"Một bộ có tối đa {MAX_TYPES} loại mảnh (đầu vào có {len(inst.pieces)}).")
+    if inst.pieces_per_set > MAX_PIECES:
+        raise ValueError(f"Một bộ có tối đa {MAX_PIECES} mảnh (đầu vào có {inst.pieces_per_set}).")
+    for pt in inst.pieces:
+        if pt.is_circle and pt.radius < 1:
+            raise ValueError(f"Bán kính của {pt.id} phải ≥ 1 mm như đề.")
+        if not pt.is_circle and len(pt.vertices) > MAX_VERTICES:
+            raise ValueError(f"Mảnh {pt.id} có {len(pt.vertices)} đỉnh; đề cho tối đa {MAX_VERTICES}.")
+
+
+def pending_jobs():
+    """Solves queued or running (call with JOBS_LOCK held)."""
+    return [j for j in JOBS.values() if j["status"] in ("queued", "running")]
+
+
+def prune_jobs():
+    """Forgets all but the newest KEEP_FINISHED finished solves (call with JOBS_LOCK held)."""
+    done = sorted((j["created"], k) for k, j in JOBS.items() if j["status"] in ("done", "error"))
+    for _, k in done[:max(0, len(done) - KEEP_FINISHED)]:
+        del JOBS[k]
+
+
 def run_job(job_id, inst, engine, seconds):
     job = JOBS[job_id]
     cond = job["cond"]
@@ -163,13 +196,11 @@ def run_job(job_id, inst, engine, seconds):
             job["status"] = "done"
             log(f"Xong: {job['result']['stats']['n']} bộ sau {elapsed:.1f} giây")
             emit("done", {"result": job["result"], "elapsed": elapsed})
-        except Exception as e:  # report to the page instead of killing the thread
+        except Exception:  # report to the page instead of killing the thread; details only in the console
+            traceback.print_exc()
             job["status"] = "error"
-            job["error"] = str(e)
-            tb = traceback.format_exc(limit=2)
-            job["log"].append(tb)
-            emit("log", {"line": tb, "elapsed": (time.time() - job["started"]) if job.get("started") else 0.0})
-            emit("job_error", {"error": str(e)})
+            job["error"] = "Thuật toán gặp lỗi khi xếp bộ này."
+            emit("job_error", {"error": job["error"]})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -234,6 +265,9 @@ class Handler(BaseHTTPRequestHandler):
                         self.wfile.write(line.encode("utf-8"))
                 else:
                     tick = {"elapsed": (time.time() - started) if started else 0.0, "status": job["status"]}
+                    if job["status"] == "queued":
+                        with JOBS_LOCK:
+                            tick["ahead"] = sum(j["created"] < job["created"] for j in pending_jobs())
                     self.wfile.write(f"event: tick\ndata: {json.dumps(tick)}\n\n".encode("utf-8"))
                 self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError, OSError):
@@ -297,11 +331,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"summary": summarize(inst)})
             if url.path == "/api/solve":
                 inst = instance_from_dict(body.get("input"))
+                check_limits(inst)
                 engine, seconds = "strong", STRONG_SECONDS     # one mode since the fast one was dropped
                 job_id = uuid.uuid4().hex[:12]
                 with JOBS_LOCK:
-                    JOBS[job_id] = {"status": "queued", "engine": engine, "budget": seconds, "log": [],
-                                    "started": None, "events": [], "cond": threading.Condition()}
+                    busy = len(pending_jobs())
+                    if busy <= MAX_WAITING:
+                        prune_jobs()
+                        JOBS[job_id] = {"status": "queued", "engine": engine, "budget": seconds, "log": [],
+                                        "started": None, "created": time.time(), "events": [],
+                                        "cond": threading.Condition()}
+                if busy > MAX_WAITING:
+                    return self.send_error_json(f"Máy chủ đang bận: đã có {busy} lượt xếp đang chạy hoặc chờ. "
+                                                "Mỗi lượt mất khoảng 2 phút, vui lòng thử lại sau.",
+                                                HTTPStatus.TOO_MANY_REQUESTS)
                 threading.Thread(target=run_job, args=(job_id, inst, engine, seconds), daemon=True).start()
                 return self.send_json({"job_id": job_id})
             if url.path == "/api/check":
