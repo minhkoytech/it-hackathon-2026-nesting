@@ -225,7 +225,7 @@ Mở http://127.0.0.1:8000 rồi:
 
 1. **Bộ rập:** chọn 1 trong 1000 bộ train, mở tệp JSON hoặc dán JSON. Trang hiện kích thước vải, số loại mảnh, diện tích 1 bộ,
    trần theo diện tích và hình từng loại mảnh.
-2. **Thuật toán:** "Mạnh" (sparrow, 110 giây như lệnh thi), bấm **Xếp vải**. Chế độ "Nhanh" (solver nền 30 giây) đã bỏ.
+2. **Thuật toán:** bấm **Xếp vải** để chạy bộ giải (sparrow, 110 giây như lệnh thi). Chế độ "Nhanh" (solver nền 30 giây) đã bỏ.
 3. **Kết quả:** số bộ, % dùng vải, vải thừa, thời gian, trạng thái checker; sơ đồ phóng to/kéo được, rê chuột xem mảnh,
    bấm vào mảnh để làm nổi cả bộ.
 4. **Các bước thuật toán:** nhật ký từng bước của lần chạy (pha 1 xếp khối, pha 2 nén thêm bộ, kết quả), hiện trực tiếp

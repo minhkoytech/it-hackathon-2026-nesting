@@ -128,7 +128,7 @@ select, textarea {
   width: 100%; border: 1px solid var(--line); border-radius: 0; background: #fafaf8; padding: 10px 12px;
 }
 select:focus-visible, textarea:focus-visible, .btn:focus-visible, .icon-btn:focus-visible,
-input:focus-visible + .engine-body, .runs tbody tr:focus-visible {
+.runs tbody tr:focus-visible {
   outline: 2px solid var(--forest); outline-offset: 2px;
 }
 textarea { min-height: 140px; font-family: var(--mono); font-size: 12px; resize: vertical; }
@@ -177,24 +177,6 @@ input[type=range] { width: 100%; accent-color: var(--forest); }
 .legend-item .lg-name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swatch { width: 10px; height: 10px; flex: none; }
 .legend-item .lg-qty { color: var(--ink-3); font-weight: 600; }
-
-/* ---------- engine choice: the checked one turns into the dark card */
-.engines { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
-.engine { position: relative; cursor: pointer; }
-.engine input { position: absolute; opacity: 0; }
-.engine-body {
-  display: flex; flex-direction: column; gap: 4px; padding: 14px 16px;
-  border: 1px solid var(--line); border-top: 4px solid var(--line); background: #fafaf8;
-  transition: background .15s, color .15s, border-color .15s;
-}
-.engine-body strong { font-family: var(--display); font-size: 26px; font-weight: 800; text-transform: uppercase; line-height: 1; }
-.engine-body small { color: var(--ink-2); font-size: 13px; line-height: 1.55; }
-.engine:hover .engine-body { border-color: #9d9d98; }
-.engine input:checked + .engine-body {
-  background: var(--forest); color: var(--forest-ink); border-color: var(--forest); border-top-color: var(--sage-light);
-}
-.engine input:checked + .engine-body small { color: var(--forest-2); }
-.engine.disabled { cursor: not-allowed; opacity: .5; }
 
 /* ---------- KPIs */
 .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
