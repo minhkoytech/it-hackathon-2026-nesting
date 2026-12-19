@@ -22,7 +22,7 @@
   <main class="layout">
     <aside class="panel" aria-label="Thiết lập">
       <section class="block">
-        <h2 class="section-head"><span class="tagbox">01 / 03</span><span class="eyebrow">Bộ rập</span></h2>
+        <h2 class="section-head"><span class="tagbox">01 / 03</span><span class="section-title">Bộ rập</span></h2>
         <label class="field">
           <span>Bộ mẫu từ dữ liệu train</span>
           <select id="sampleSelect" aria-label="Chọn bộ mẫu"></select>
@@ -42,13 +42,13 @@
         <div class="legend" id="legend" aria-label="Các loại mảnh trong một bộ"></div>
       </section>
 
-      <section class="block">
-        <h2 class="section-head"><span class="tagbox">02 / 03</span><span class="eyebrow">Thuật toán</span></h2>
-        <button class="btn btn-primary btn-block" id="solveBtn" type="button">Xếp vải <span aria-hidden="true">→</span></button>
+      <section class="block block-main">
+        <h2 class="section-head"><span class="tagbox">02 / 03</span><span class="section-title">Thuật toán</span></h2>
+        <button class="btn btn-primary btn-block" id="solveBtn" type="button"><span id="solveLabel">Xếp vải</span> <span class="go" aria-hidden="true">→</span></button>
       </section>
 
       <section class="block">
-        <h2 class="section-head"><span class="tagbox">03 / 03</span><span class="eyebrow">Chấm đáp án có sẵn</span></h2>
+        <h2 class="section-head"><span class="tagbox">03 / 03</span><span class="section-title">Chấm đáp án có sẵn</span></h2>
         <p class="hint">Tải lên JSON đầu ra (placements) để chấm bằng checker theo đúng luật đề.</p>
         <label class="btn btn-ghost btn-block" for="solutionFile">Chấm tệp đáp án <span class="arr" aria-hidden="true">↗</span></label>
         <input id="solutionFile" type="file" accept=".json,application/json" hidden>
@@ -58,7 +58,7 @@
     <section class="content" aria-label="Kết quả">
       <div class="kpis" id="kpis">
         <div class="kpi"><span class="kpi-label">Số bộ xếp được</span><span class="kpi-value" id="kpiSets">–</span><span class="kpi-sub" id="kpiSetsSub">&nbsp;</span></div>
-        <div class="kpi"><span class="kpi-label">Tỉ lệ dùng vải</span><span class="kpi-value" id="kpiUtil">–</span><span class="kpi-sub" id="kpiUtilSub">&nbsp;</span></div>
+        <div class="kpi"><span class="kpi-label">Tỉ lệ dùng vải</span><span class="kpi-value" id="kpiUtil">–</span><span class="kpi-sub" id="kpiUtilSub">&nbsp;</span><span class="kpi-bar" id="kpiUtilBar" aria-hidden="true"></span></div>
         <div class="kpi"><span class="kpi-label">Vải thừa (WA)</span><span class="kpi-value" id="kpiWaste">–</span><span class="kpi-sub" id="kpiWasteSub">&nbsp;</span></div>
         <div class="kpi"><span class="kpi-label">Thời gian chạy</span><span class="kpi-value" id="kpiTime">–</span><span class="kpi-sub" id="kpiTimeSub">&nbsp;</span></div>
         <div class="kpi kpi-dark"><span class="kpi-label">Checker</span><span class="kpi-value kpi-status" id="kpiStatus">–</span><span class="kpi-sub" id="kpiStatusSub">&nbsp;</span></div>
@@ -66,7 +66,11 @@
 
       <div class="card viewer-card">
         <div class="viewer-bar">
-          <div class="viewer-title" id="viewerTitle">Tấm vải 6000 × 1500 mm</div>
+          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3z"/><path d="M3 12l6-2 3 3 4-5 5 3"/><path d="M12 13v6"/></svg></span>
+          <div class="viewer-head">
+            <h2 class="display">Sơ đồ cắt</h2>
+            <div class="viewer-title" id="viewerTitle">Tấm vải 6000 × 1500 mm</div>
+          </div>
           <div class="viewer-tools">
             <button class="icon-btn" id="zoomOut" type="button" aria-label="Thu nhỏ">−</button>
             <button class="icon-btn" id="zoomFit" type="button" aria-label="Vừa khung">⤢</button>
@@ -89,7 +93,7 @@
 
       <div class="card agent-card" id="agentCard">
         <div class="card-head">
-          <h2 class="display">Trợ lý AI</h2>
+          <div class="card-name"><span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4.500 4v-4H4z"/><path d="M8 9.500h8M8 12.500h5"/></svg></span><h2 class="display">Trợ lý AI</h2></div>
           <div class="row-buttons">
             <button class="btn btn-ghost" id="agentNew" type="button">Cuộc trò chuyện mới</button>
           </div>
@@ -110,7 +114,7 @@
 
       <div class="card">
         <div class="card-head">
-          <h2 class="display">Các bước thuật toán</h2>
+          <div class="card-name"><span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11"/><path d="M3 6l1.5 1.5L7.5 4.500M3 12l1.500 1.500 3-3M3 18l1.500 1.500 3-3"/></svg></span><h2 class="display">Các bước thuật toán</h2></div>
           <div class="row-buttons">
             <button class="btn btn-ghost" id="dlLog" type="button" disabled>Tải nhật ký <span class="arr" aria-hidden="true">↓</span></button>
           </div>
@@ -121,7 +125,7 @@
 
       <div class="card">
         <div class="card-head">
-          <h2 class="display">Các lần chạy</h2>
+          <div class="card-name"><span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.500-5.800"/><path d="M3.500 3.500v4h4"/><path d="M12 8v4.500l3 2"/></svg></span><h2 class="display">Các lần chạy</h2></div>
           <div class="row-buttons">
             <button class="btn btn-ghost" id="dlOfficial" type="button" disabled>Tải JSON đáp án <span class="arr" aria-hidden="true">↓</span></button>
             <button class="btn btn-ghost" id="dlSite" type="button" disabled>Tải JSON cho trang BTC <span class="arr" aria-hidden="true">↓</span></button>

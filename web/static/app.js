@@ -31,17 +31,87 @@ async function api(path, body) {
   return j;
 }
 
+/* ------------------------------------------------------------------ motion */
+
+// No animation for people who ask the system for less motion, nor in a hidden tab (it runs no animation frames).
+const calm = () => document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const easeOut = (u) => 1 - Math.pow(1 - u, 3);
+
+// Calls step(0..1) on each frame. A timer always ends it, so the final state never depends on frames being drawn.
+function glide(ms, step) {
+  if (calm()) { step(1); return { stop() {} }; }
+  const t0 = performance.now();
+  let raf = 0, timer = 0, over = false;
+  const end = () => { over = true; cancelAnimationFrame(raf); clearTimeout(timer); };
+  const tick = (now) => {
+    if (over) return;
+    const u = Math.min(1, Math.max(0, (now - t0) / ms));
+    if (u >= 1) end(); else raf = requestAnimationFrame(tick);
+    step(u);
+  };
+  raf = requestAnimationFrame(tick);
+  timer = setTimeout(() => { if (!over) { end(); step(1); } }, ms + 120);
+  return { stop: end };
+}
+
+const counters = {};       // element id -> { shown, run }
+function setValue(id, text) {
+  if (counters[id]) { counters[id].run.stop(); delete counters[id]; }
+  $(id).textContent = text;
+}
+function countTo(id, value, format) {
+  const from = counters[id] ? counters[id].shown : 0;
+  if (counters[id]) counters[id].run.stop();
+  const c = counters[id] = { shown: from, run: { stop() {} } };
+  c.run = glide(700, (u) => {
+    c.shown = from + (value - from) * easeOut(u);
+    $(id).textContent = format(u >= 1 ? value : c.shown);
+  });
+}
+
+// Opens or closes a box by its height instead of making it jump.
+const reveals = new Map();
+function reveal(el, show) {
+  const old = reveals.get(el);
+  if (old ? old.show === show : el.hidden === !show) return;
+  if (old) { old.anim.cancel(); clearTimeout(old.timer); reveals.delete(el); }
+  el.hidden = false;
+  if (calm()) { el.hidden = !show; el.style.overflow = ""; return; }
+  const css = getComputedStyle(el);
+  const open = { height: `${el.offsetHeight}px`, marginTop: css.marginTop, opacity: 1 };
+  const shut = { height: "0px", marginTop: "0px", opacity: 0 };
+  el.style.overflow = "hidden";
+  const anim = el.animate(show ? [shut, open] : [open, shut], { duration: 340, easing: "cubic-bezier(.22, .8, .24, 1)", fill: "forwards" });
+  const timer = setTimeout(() => {
+    reveals.delete(el);
+    el.hidden = !show;
+    el.style.overflow = "";
+    anim.cancel();
+  }, 350);
+  reveals.set(el, { show, anim, timer });
+}
+
+// The main button doubles as the run's state: it is off and fills up while a run is on.
+function setRunning(on) {
+  const btn = $("solveBtn");
+  btn.disabled = on;
+  btn.classList.toggle("is-running", on);
+  document.body.classList.toggle("running", on);
+  btn.style.setProperty("--p", "0");
+  $("solveLabel").textContent = on ? "Đang xếp…" : "Xếp vải";
+}
+
 /* ------------------------------------------------------------------ input */
 
 function showInputError(msg) {
   const el = $("inputError");
-  el.textContent = msg || "";
-  el.hidden = !msg;
+  if (msg) el.textContent = msg;       // when closing, the old text stays until the box is shut
+  reveal(el, Boolean(msg));
 }
 
 async function setInput(input, name) {
   showInputError("");
-  if (live.active) { stopLive(); $("progress").hidden = true; $("solveBtn").disabled = false; }
+  if (live.active) { stopLive(); reveal($("progress"), false); setRunning(false); }
   let summary;
   try {
     summary = (await api("/api/inspect", { input })).summary;
@@ -86,7 +156,7 @@ function renderFacts() {
     ["Diện tích 1 bộ", `${fmtInt(s.set_area)} mm²`],
     ["Trần theo diện tích", `${s.max_sets} bộ`],
   ];
-  $("facts").innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  $("facts").innerHTML = facts.map(([k, v], i) => `<div style="--i:${i}"><dt>${k}</dt><dd>${v}</dd></div>`).join("");
 }
 
 function shapePath(t) {
@@ -97,7 +167,7 @@ function shapePath(t) {
 function renderLegend() {
   const s = state.summary;
   const items = [...s.types].sort((a, b) => b.area - a.area);
-  $("legend").innerHTML = items.map((t) => {
+  $("legend").innerHTML = items.map((t, i) => {
     const color = state.colors[t.id];
     let shape;
     if (t.radius) {
@@ -110,7 +180,7 @@ function renderLegend() {
       shape = `<svg viewBox="${-m} ${-m} ${w + 2 * m} ${h + 2 * m}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <polygon points="${pts}" fill="${color}" stroke="rgba(25,25,25,.55)" stroke-width="${Math.max(w, h) / 90}" stroke-linejoin="round"/></svg>`;
     }
-    return `<div class="legend-item" title="${esc(t.id)}: ${fmtInt(t.area)} mm²">${shape}
+    return `<div class="legend-item" style="--i:${Math.min(i, 14)}" title="${esc(t.id)}: ${fmtInt(t.area)} mm²">${shape}
       <div class="lg-name"><span class="swatch" style="background:${color}"></span><span>${esc(t.id)}</span></div>
       <div class="lg-qty">× ${t.quantity}</div></div>`;
   }).join("");
@@ -132,6 +202,27 @@ function applyView() {
   const px = svg.clientWidth || 1000;
   const unitsPerPx = Math.max(v.w / px, v.h / (svg.clientHeight || 300));
   svg.querySelectorAll(".axis-label").forEach((t) => t.setAttribute("font-size", (11.5 * unitsPerPx).toFixed(2)));
+}
+
+let viewMove = null;       // { goal, run } while the view glides
+
+function stopView() {
+  if (viewMove) { viewMove.run.stop(); viewMove = null; }
+}
+
+function moveView(goal, ms = 520) {
+  const from = state.view;
+  stopView();
+  if (!from) { state.view = goal; applyView(); return; }
+  const move = viewMove = { goal, run: { stop() {} } };
+  const run = glide(ms, (u) => {
+    const k = easeOut(u);
+    state.view = { __forInput: goal.__forInput };
+    for (const a of ["x", "y", "w", "h"]) state.view[a] = from[a] + (goal[a] - from[a]) * k;
+    if (u >= 1 && viewMove === move) viewMove = null;
+    applyView();
+  });
+  move.run = run;
 }
 
 function niceStep(len) {
@@ -182,7 +273,8 @@ function buildStaging(L, W, types) {
   return { traySvg, labelSvg, slots, maxX };
 }
 
-function drawFabric(run) {
+// inPlace: the pieces are already on screen at these positions (a live run that just ended), so nothing has to appear.
+function drawFabric(run, inPlace = false) {
   const s = state.summary || { L: 6000, W: 1500 };
   const L = s.L, W = s.W;
   let staging = null;
@@ -195,10 +287,8 @@ function drawFabric(run) {
     live.stagingMaxX = 0;
   }
   state.fit = fitView();
-  if (!state.view || state.view.__forInput !== state.inputName || live.resetView) {
-    state.view = { ...state.fit, __forInput: state.inputName };
-    live.resetView = false;
-  }
+  const refit = !state.view || state.view.__forInput !== state.inputName || live.resetView;
+  live.resetView = false;
   const step = niceStep(L);
   let grid = "";
   for (let x = step; x < L; x += step) grid += `<line class="grid-line" x1="${x}" y1="0" x2="${x}" y2="${W}" vector-effect="non-scaling-stroke"/>`;
@@ -223,6 +313,7 @@ function drawFabric(run) {
       }
     });
   }
+  const before = $("pieces");
   $("fabric").innerHTML = `
     <g transform="scale(1,-1)">
       <rect class="fabric-sheet" x="0" y="0" width="${L}" height="${W}" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
@@ -231,6 +322,20 @@ function drawFabric(run) {
       <g id="pieces">${pieces}</g>
     </g>
     <g>${labels}</g>`;
+  if (!inPlace && !calm()) {
+    const now = $("pieces");
+    if (before && before.childElementCount) {       // the previous layout fades out under the new one
+      before.removeAttribute("id");
+      before.setAttribute("class", "leaving");
+      now.before(before);
+      setTimeout(() => before.remove(), 380);
+    }
+    if (run) {
+      now.classList.add("unroll");
+      setTimeout(() => now.classList.remove("unroll"), 950);
+    }
+  }
+  if (refit) moveView({ ...state.fit, __forInput: state.inputName }, 700);
   applyView();
   applySelection();
   $("viewerTitle").textContent = run
@@ -267,7 +372,7 @@ function applySelection() {
 /* ------------------------------------------------------------------ zoom, pan, tooltip */
 
 function zoomAt(factor, cx, cy) {
-  const v = state.view, f = state.fit;
+  const v = viewMove ? viewMove.goal : state.view, f = state.fit;      // quick clicks add up
   let w = Math.min(f.w, Math.max(120, v.w * factor));
   const k = w / v.w;
   const h = v.h * k;
@@ -275,8 +380,7 @@ function zoomAt(factor, cx, cy) {
   // keep the sheet in view
   x = Math.min(f.x + f.w - w * 0.2, Math.max(f.x - w * 0.8, x));
   y = Math.min(f.y + f.h - h * 0.2, Math.max(f.y - h * 0.8, y));
-  state.view = { x, y, w, h, __forInput: state.inputName };
-  applyView();
+  moveView({ x, y, w, h, __forInput: state.inputName }, 240);
 }
 
 function svgPoint(evt) {
@@ -298,6 +402,7 @@ function setupViewer() {
   let drag = null;
   viewer.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
+    stopView();
     drag = { x: e.clientX, y: e.clientY, v: { ...state.view }, moved: false, target: e.target };
     viewer.setPointerCapture(e.pointerId);
   });
@@ -328,9 +433,9 @@ function setupViewer() {
     }
   });
   viewer.addEventListener("pointerleave", hideTooltip);
-  $("zoomIn").addEventListener("click", () => { const v = state.view; zoomAt(1 / 1.4, v.x + v.w / 2, v.y + v.h / 2); });
-  $("zoomOut").addEventListener("click", () => { const v = state.view; zoomAt(1.4, v.x + v.w / 2, v.y + v.h / 2); });
-  $("zoomFit").addEventListener("click", () => { state.view = { ...state.fit, __forInput: state.inputName }; applyView(); });
+  $("zoomIn").addEventListener("click", () => { const v = viewMove ? viewMove.goal : state.view; zoomAt(1 / 1.4, v.x + v.w / 2, v.y + v.h / 2); });
+  $("zoomOut").addEventListener("click", () => { const v = viewMove ? viewMove.goal : state.view; zoomAt(1.4, v.x + v.w / 2, v.y + v.h / 2); });
+  $("zoomFit").addEventListener("click", () => moveView({ ...state.fit, __forInput: state.inputName }));
   window.addEventListener("resize", () => state.view && applyView());
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { state.selectedSet = null; applySelection(); } });
 }
@@ -366,28 +471,32 @@ function hideTooltip() { $("tooltip").hidden = true; }
 
 /* ------------------------------------------------------------------ KPIs and runs */
 
+function showUtil(share) { $("kpiUtilBar").style.transform = `scaleX(${Math.min(1, Math.max(0, share))})`; }
+
 function renderKpis(run) {
   const s = state.summary;
   if (!run) {
-    $("kpiSets").textContent = "–";
+    setValue("kpiSets", "–");
     $("kpiSetsSub").textContent = s ? `trần theo diện tích: ${s.max_sets} bộ` : " ";
-    ["kpiUtil", "kpiWaste", "kpiTime"].forEach((id) => { $(id).textContent = "–"; });
+    ["kpiUtil", "kpiWaste", "kpiTime"].forEach((id) => setValue(id, "–"));
+    showUtil(0);
     $("kpiUtilSub").textContent = " "; $("kpiWasteSub").textContent = " "; $("kpiTimeSub").textContent = " ";
     $("kpiStatus").textContent = "–"; $("kpiStatusSub").textContent = " ";
     $("dlOfficial").disabled = true; $("dlSite").disabled = true;
     return;
   }
   const st = run.stats;
-  $("kpiSets").textContent = `${st.n}`;
+  countTo("kpiSets", st.n, fmtInt);
   $("kpiSetsSub").textContent = `trần theo diện tích: ${Math.floor(st.area_bound + 1e-9)} bộ`;
-  $("kpiUtil").textContent = `${fmtNum(st.utilization * 100, 1)}%`;
+  countTo("kpiUtil", st.utilization * 100, (v) => `${fmtNum(v, 1)}%`);
+  showUtil(st.utilization);
   $("kpiUtilSub").textContent = `${fmtInt(st.fabric_area - st.waste_area)} / ${fmtInt(st.fabric_area)} mm²`;
-  $("kpiWaste").textContent = `${fmtInt(st.waste_area)}`;
+  countTo("kpiWaste", st.waste_area, fmtInt);
   $("kpiWasteSub").textContent = `mm² · ${fmtNum(st.waste_area / st.fabric_area * 100, 1)}% tấm vải`;
   if (st.seconds === null || st.seconds === undefined) {
-    $("kpiTime").textContent = "–"; $("kpiTimeSub").textContent = ENGINE_SHORT[run.engine];
+    setValue("kpiTime", "–"); $("kpiTimeSub").textContent = ENGINE_SHORT[run.engine];
   } else {
-    $("kpiTime").textContent = `${fmtNum(st.seconds, 1)} giây`;
+    countTo("kpiTime", st.seconds, (v) => `${fmtNum(v, 1)} giây`);
     $("kpiTimeSub").textContent = `${ENGINE_SHORT[run.engine]}${st.seconds > 120 ? " · vượt 2 phút!" : " · dưới 2 phút"}`;
   }
   $("kpiStatus").innerHTML = st.valid
@@ -398,15 +507,20 @@ function renderKpis(run) {
   $("dlSite").disabled = !st.pieces;
 }
 
-function renderRuns() {
+function renderRuns(fresh = false) {
   const body = $("runsBody");
   if (!state.runs.length) {
     body.innerHTML = `<tr class="empty"><td colspan="8">Chưa có lần chạy nào. Chọn bộ rập rồi bấm “Xếp vải”.</td></tr>`;
     return;
   }
+  const rows = [...body.querySelectorAll("tr[data-i]")];
+  if (rows.length === state.runs.length) {       // same runs, another one selected: only the mark moves
+    rows.forEach((tr) => tr.classList.toggle("current", Number(tr.dataset.i) === state.current));
+    return;
+  }
   body.innerHTML = state.runs.map((r, i) => {
     const st = r.stats;
-    return `<tr data-i="${i}" class="${i === state.current ? "current" : ""}" tabindex="0" aria-label="Xem lần chạy ${i + 1}">
+    return `<tr data-i="${i}" class="${i === state.current ? "current" : ""}${fresh && i === state.runs.length - 1 ? " fresh" : ""}" tabindex="0" aria-label="Xem lần chạy ${i + 1}">
       <td>${i + 1}</td><td>${esc(r.inputName)}</td><td>${ENGINE_LABEL[r.engine]}</td>
       <td class="num"><b>${st.n}</b> / ${Math.floor(st.area_bound + 1e-9)}</td>
       <td class="num">${fmtNum(st.utilization * 100, 1)}%</td>
@@ -416,8 +530,8 @@ function renderRuns() {
   }).reverse().join("");
 }
 
-function showRun(i) {
-  if (live.active) { stopLive(); $("progress").hidden = true; $("solveBtn").disabled = false; }
+function showRun(i, { fresh = false, inPlace = false } = {}) {
+  if (live.active) { stopLive(); reveal($("progress"), false); setRunning(false); }
   const run = state.runs[i];
   state.current = i;
   state.selectedSet = null;
@@ -428,24 +542,34 @@ function showRun(i) {
     sel.value = [...sel.options].some((o) => o.value === run.inputName) ? run.inputName : "";
   }
   renderKpis(run);
-  drawFabric(run);
-  renderRuns();
+  drawFabric(run, inPlace);
+  renderRuns(fresh);
   renderSteps(run, i);
 }
 
-function addRun(engine, solution, stats, log = null) {
+function addRun(engine, solution, stats, log = null, inPlace = false) {
   state.runs.push({ engine, solution, stats, log, input: state.input, inputName: state.inputName, summary: state.summary, colors: state.colors });
-  showRun(state.runs.length - 1);
+  showRun(state.runs.length - 1, { fresh: true, inPlace });
 }
 
 /* ------------------------------------------------------------------ algorithm steps (the log of each run) */
 
+let stepsShown = { lines: null, count: 0 };
+
 function setSteps(title, lines) {
   $("stepsTitle").textContent = title;
   const el = $("stepsLog");
-  el.hidden = !lines;
-  el.textContent = lines ? lines.join("\n") : "";
-  el.scrollTop = el.scrollHeight;
+  el.hidden = !lines || !lines.length;
+  const same = Boolean(lines) && stepsShown.lines === lines;       // a live run grows one array: add only its new lines
+  if (!same) el.textContent = "";
+  for (const line of (lines || []).slice(same ? stepsShown.count : 0)) {
+    const row = document.createElement("span");
+    row.className = "step";
+    row.textContent = line;
+    el.appendChild(row);
+  }
+  stepsShown = { lines, count: lines ? lines.length : 0 };
+  el.scrollTo({ top: el.scrollHeight, behavior: same && !calm() ? "smooth" : "auto" });
 }
 
 function renderSteps(run, i) {
@@ -674,11 +798,12 @@ function updateLiveTitle() {
 
 function updateLiveKpis(data) {
   const s = state.summary;
-  $("kpiSets").textContent = `${data.n}`;
+  countTo("kpiSets", data.n, fmtInt);
   $("kpiSetsSub").textContent = s ? `trần theo diện tích: ${s.max_sets} bộ` : " ";
-  $("kpiUtil").textContent = `${fmtNum(data.utilization * 100, 1)}%`;
+  countTo("kpiUtil", data.utilization * 100, (v) => `${fmtNum(v, 1)}%`);
+  showUtil(data.utilization);
   $("kpiUtilSub").textContent = `${fmtInt(data.fabric_area - data.waste_area)} / ${fmtInt(data.fabric_area)} mm²`;
-  $("kpiWaste").textContent = `${fmtInt(data.waste_area)}`;
+  countTo("kpiWaste", data.waste_area, fmtInt);
   $("kpiWasteSub").textContent = `mm² · ${fmtNum(data.waste_area / data.fabric_area * 100, 1)}% tấm vải`;
   $("kpiStatus").textContent = "Đang tối ưu…";
   $("kpiStatusSub").textContent = `${data.pieces} mảnh đã nhận`;
@@ -887,20 +1012,30 @@ function waitLiveSettled(maxWaitMs = 4500) {
 
 function selectedEngine() { return "strong"; }     // one mode since the fast one was dropped
 
+// Brings the numbers and the sheet on screen, so the run can be watched from its first piece.
+function showResultArea() {
+  const kpis = $("kpis"), card = $("viewer").closest(".card");
+  const top = kpis.getBoundingClientRect().top, bottom = card.getBoundingClientRect().bottom;
+  if (top >= 0 && bottom <= window.innerHeight) return;
+  const target = bottom - top <= window.innerHeight ? kpis : card;
+  target.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+}
+
 async function solve() {
   if (!state.input) { showInputError("Hãy chọn hoặc nạp một bộ rập trước."); return; }
   const engine = selectedEngine();
-  $("solveBtn").disabled = true;
+  setRunning(true);
+  showResultArea();
   let jobId;
   try {
     jobId = (await api("/api/solve", { input: state.input, engine })).job_id;
   } catch (e) {
-    $("progress").hidden = false;
+    reveal($("progress"), true);
     $("progressTitle").textContent = `Lỗi: ${e.message}`;
     $("progressFill").style.width = "0%";
     $("progressTime").textContent = "";
     setSteps(`Lỗi · ${state.inputName}: ${e.message}`, null);
-    $("solveBtn").disabled = false;
+    setRunning(false);
     return;
   }
   await followJob(jobId, engine);
@@ -909,9 +1044,9 @@ async function solve() {
 // Shows a solve live (started by the button or by the AI assistant) and adds it to the runs when it ends.
 async function followJob(jobId, engine = "strong") {
   const time = MODE_RUNTIME[engine];
-  $("solveBtn").disabled = true;
+  setRunning(true);
   const prog = $("progress");
-  prog.hidden = false;
+  reveal(prog, true);
   $("progressTitle").textContent = `Đang xếp bằng thuật toán ${ENGINE_LABEL[engine]}…`;
   $("progressFill").style.width = "0%";
   $("progressTime").textContent = `0 / ${time} giây`;
@@ -927,6 +1062,8 @@ async function followJob(jobId, engine = "strong") {
     const el = Math.min(elapsed || 0, budget);
     $("progressFill").style.width = `${Math.min(100, ((elapsed || 0) / budget) * 100)}%`;
     $("progressTime").textContent = `${fmtNum(el, 0)} / ${budget} giây`;
+    $("solveBtn").style.setProperty("--p", String(Math.min(1, (elapsed || 0) / budget)));
+    $("solveLabel").textContent = `Đang xếp ${fmtNum(el, 0)} giây`;
   };
 
   try {
@@ -947,6 +1084,7 @@ async function followJob(jobId, engine = "strong") {
       es.addEventListener("tick", (e) => {
         const d = JSON.parse(e.data);
         if (d.status === "queued") {
+          $("solveLabel").textContent = "Đang chờ lượt…";
           $("progressTitle").textContent = d.ahead
             ? `Đang chờ: còn ${d.ahead} lượt xếp trước (mỗi lượt ~2 phút)…`
             : "Đang chờ lượt chạy trước xong…";
@@ -988,7 +1126,7 @@ async function followJob(jobId, engine = "strong") {
         if (cancelled) return;
         live.cancel = null;
         stopLive();
-        addRun(engine, d.result.solution, d.result.stats, logs.slice());
+        addRun(engine, d.result.solution, d.result.stats, logs.slice(), true);
         resolve();
       });
 
@@ -1009,14 +1147,14 @@ async function followJob(jobId, engine = "strong") {
         reject(new Error("Mất kết nối luồng trực tiếp với máy chủ."));
       };
     });
-    prog.hidden = true;
+    reveal(prog, false);
   } catch (e) {
     stopLive();
     $("progressTitle").textContent = `Lỗi: ${e.message}`;
     $("progressFill").style.width = "0%";
     setSteps(`Lỗi · ${state.inputName}: ${e.message}`, logs.length ? logs : null);
   } finally {
-    $("solveBtn").disabled = false;
+    setRunning(false);
   }
 }
 
@@ -1195,9 +1333,10 @@ async function init() {
   });
   $("togglePaste").addEventListener("click", () => {
     const box = $("pasteBox");
-    box.hidden = !box.hidden;
-    $("togglePaste").setAttribute("aria-expanded", String(!box.hidden));
-    if (!box.hidden && state.input) $("pasteArea").value = JSON.stringify(state.input);
+    const open = $("togglePaste").getAttribute("aria-expanded") !== "true";
+    reveal(box, open);
+    $("togglePaste").setAttribute("aria-expanded", String(open));
+    if (open && state.input) $("pasteArea").value = JSON.stringify(state.input);
   });
   $("pasteApply").addEventListener("click", async () => {
     try { await setInput(JSON.parse($("pasteArea").value), "JSON dán vào"); }
