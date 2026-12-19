@@ -19,7 +19,7 @@
   --sage: #7f8b80;
   --sage-light: #a9b8a6;
   --sage-bg: #dde2dc;
-  --tape: #f3c433;          /* the yellow of a tailor's tape: only on the main action and on a run in progress */
+  --accent: #93cfa0;        /* a fresh green from the page's own range: only on the main action and on a run in progress */
   --ease: cubic-bezier(.22, .8, .24, 1);
   /* status */
   --good: #0aac23;
@@ -118,13 +118,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 11px 16px 9px; font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1;
   text-transform: uppercase; color: var(--ink);
 }
-/* step 02 is the page's main action: the only dark block, with the only yellow button */
+/* step 02 is the page's main action: the only dark block, with the only bright button */
 .block-main {            /* stays at the bottom of the window while a long list of pieces is above it */
-  background: var(--forest); border-top-color: var(--tape); position: sticky; bottom: 0; z-index: 2;
+  background: var(--forest); border-top-color: var(--accent); position: sticky; bottom: 0; z-index: 2;
   box-shadow: 0 -10px 24px -8px rgba(27, 38, 32, .28);
 }
 .block-main .section-head { background: none; margin-bottom: 12px; }
-.block-main .tagbox { background: var(--tape); color: var(--forest); }
+.block-main .tagbox { background: var(--accent); color: var(--forest); }
 .block-main .section-title { color: var(--forest-ink); }
 .card-head {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap;
@@ -180,12 +180,12 @@ input[type=range] { width: 100%; accent-color: var(--forest); }
 }
 .btn-ghost:hover:not(:disabled), .btn-ghost[aria-expanded=true] { background-size: 100% 100%; border-color: var(--forest); color: var(--forest-ink); }
 #solveBtn {
-  position: relative; overflow: hidden; isolation: isolate; background: var(--tape); color: var(--forest);
+  position: relative; overflow: hidden; isolation: isolate; background: var(--accent); color: var(--forest);
   font-size: 34px; padding: 19px 18px 17px; font-variant-numeric: tabular-nums;
 }
-#solveBtn:hover:not(:disabled) { background: #ffd54a; }
+#solveBtn:hover:not(:disabled) { background: #abe0b6; }
 #solveBtn:focus-visible { outline-color: var(--forest-ink); }
-#solveBtn.is-running { opacity: 1; cursor: progress; background: #2c3a32; color: var(--tape); font-size: 28px; }
+#solveBtn.is-running { opacity: 1; cursor: progress; background: #2c3a32; color: var(--accent); font-size: 28px; }
 #solveBtn.is-running .go { display: none; }
 #solveBtn::before {      /* the share of the time budget that is used */
   content: ""; position: absolute; inset: 0; z-index: -1; background: #475c4e; transform: scaleX(var(--p, 0));
@@ -254,7 +254,7 @@ input[type=range] { width: 100%; accent-color: var(--forest); }
 
 /* ---------- viewer */
 .viewer-card { padding: 18px 20px 16px; scroll-margin-top: 14px; transition: border-color .5s; }
-.running .viewer-card { border-top-color: var(--tape); }
+.running .viewer-card { border-top-color: var(--accent); }
 .viewer-bar { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; }
 .viewer-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .viewer-head h2 { font-size: 30px; }
@@ -316,7 +316,7 @@ input[type=range] { width: 100%; accent-color: var(--forest); }
 .progress-fill {         /* a tailor's tape being pulled out */
   height: 100%; width: 0; transition: width .9s linear; border-right: 4px solid var(--forest);
   background: repeating-linear-gradient(90deg, var(--forest) 0 1px, transparent 1px 50px) left top / auto 100%,
-              repeating-linear-gradient(90deg, var(--forest) 0 1px, transparent 1px 10px) left top / auto 6px repeat-x var(--tape);
+              repeating-linear-gradient(90deg, var(--forest) 0 1px, transparent 1px 10px) left top / auto 6px repeat-x var(--accent);
 }
 .steps-title { margin: 14px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
 .steps-log {
@@ -407,4 +407,4 @@ input[type=range] { width: 100%; accent-color: var(--forest); }
 @keyframes plate { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px -20px -20px 0); } }
 @keyframes unroll { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes pop { from { opacity: 0; transform: scale(.3) rotate(-40deg); } }
-@keyframes fresh { from { background: var(--tape); } }
+@keyframes fresh { from { background: var(--accent); } }
