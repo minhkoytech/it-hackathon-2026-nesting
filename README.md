@@ -238,36 +238,17 @@ Mở http://127.0.0.1:8000 rồi:
    tải JSON đáp án hoặc JSON cho trang BTC.
 6. **Chấm tệp đáp án:** tải lên một JSON đầu ra bất kỳ để chấm bằng checker; nếu sai, trang liệt kê từng vi phạm
    (mảnh ra ngoài vải, khe < 1 mm, thiếu mảnh, mảnh bị méo/lật…).
-7. **Trợ lý AI** (chỉ hiện khi máy chủ gọi được Claude API, xem dưới): hỏi bằng tiếng Việt về bộ rập, thuật toán, hoặc nhờ
-   xếp một bộ ("Xếp set_000250 rồi giải thích kết quả"); trang tự mở bộ đó, hiện sơ đồ trực tiếp, rồi trợ lý giải thích số bộ,
-   % dùng vải, khoảng cách tới trần diện tích.
 
 Máy chủ Python dùng NumPy và Shapely cho solver/checker (`web/requirements.txt`); giao diện là HTML/CSS/JS thuần
 (`web/static/`). Mỗi lần chỉ chạy một tác vụ xếp vì thuật toán dùng gần hết nhân CPU.
 
-### Trợ lý AI (AI agent)
+### Hướng phát triển: chatbox AI (chưa triển khai)
 
-`web/agent.py` là một agent trên Claude API (Messages API, tool use): mô hình Claude Opus 5.5 (`claude-opus-5-5`, thinking
-thích ứng, effort `medium`) đọc câu hỏi, tự chọn gọi 2 công cụ của nhóm rồi trả lời:
+Chatbox AI **chưa có trong sản phẩm đăng ký**; trang web không hiện khung này. Đây là việc của giai đoạn sau: người dùng hỏi
+bằng tiếng Việt, AI Agent chọn công cụ của nhóm (tra cứu bộ rập, gọi bộ giải, tính chi phí và dự toán vải) rồi giải thích kết
+quả. Sơ đồ và số liệu vẫn do bộ giải và checker tạo ra; AI Agent chỉ điều phối và diễn giải.
 
-- `describe_set`: thông tin một bộ rập (số loại, số mảnh/bộ, diện tích bộ, trần theo diện tích, các mảnh lớn nhất);
-- `solve_set`: chạy bộ giải v16 (110 giây, chung hàng đợi với nút **Xếp vải**), trả về số bộ, % vải, vải thừa, checker và
-  phần cuối nhật ký.
-
-Sơ đồ và số liệu vẫn do bộ giải và checker tạo ra; trợ lý chỉ chọn công cụ và giải thích. Lịch sử hội thoại giữ trên máy chủ
-(nhớ 50 cuộc gần nhất). Nếu Claude từ chối một yêu cầu, API tự chạy lại trên mô hình dự phòng (`fallbacks: "default"`).
-
-Bật trợ lý: `pip install -r web/requirements.txt` (có `anthropic`), rồi cho máy chủ quyền gọi Claude API, một trong hai cách
-(phí tính vào tổ chức Claude Console, không phải gói claude.ai):
-
-```
-ant auth login                      # đăng nhập Claude Console bằng trình duyệt, trên máy chạy web
-$env:ANTHROPIC_API_KEY = "..."      # hoặc khóa API (máy chủ deploy như Render: đặt trong Environment)
-```
-
-Khi khởi động, máy chủ ghi `Trợ lý AI: bật (...)` hoặc `Trợ lý AI: tắt, <lý do>`; khi tắt, trang ẩn hẳn khung trợ lý. Vì
-trang có thể công khai: mỗi tin nhắn ≤ 1500 ký tự, ≤ 8 lần gọi mô hình và 1 lần xếp, mỗi cuộc ≤ 20 tin nhắn, cả máy chủ ≤ 30
-tin nhắn mỗi giờ. Đổi bằng biến môi trường `AGENT_MODEL`, `AGENT_EFFORT`, `AGENT_TURNS_PER_HOUR`.
+Trong repo mới có mã thử nghiệm `web/agent.py`, mặc định tắt và chưa được đánh giá.
 
 ## Link công khai (Cloudflare Tunnel)
 
@@ -350,7 +331,7 @@ trùng khớp tuyệt đối với `nest/checker.py`.
 | `scripts/bench.py`, `scripts/bench_sparrow.py` | Đo n, tỉ lệ dùng vải, thời gian trên nhiều bộ train |
 | `nest/site_format.py`, `scripts/to_site.py` | Chuyển đáp án sang file nạp được trên trang demo |
 | `web/server.py`, `web/static/` | Web demo: chọn bộ rập, xếp, xem sơ đồ, so sánh, chấm và tải đáp án |
-| `web/agent.py` | Trợ lý AI trên Claude API: hỏi đáp tiếng Việt, gọi công cụ đọc bộ rập và chạy bộ giải v16 |
+| `web/agent.py` | Mã thử nghiệm cho chatbox AI (hướng phát triển, mặc định tắt, chưa triển khai) |
 | `note/engine.py` | Máy xếp theo NOTE (numba): dải 1 mm, Bottom-Left / Bottom-Left-Fill, vị trí ứng viên theo lưới Y 2 mm, chấm điểm Bottom-Left, Best-Fit, mép phải hoặc bằng cây XGBoost |
 | `note/solver.py` | Model 1 (Bottom-Left), Model 2 (multi-start 10 chiến lược + SA/local search trên thứ tự và góc xoay), Model 3 (Model 2 + ML); `python -m note.solver` chạy Model 2, là solver dự phòng khi thiếu sparrow |
 | `note/ml.py`, `note/models/*.json` | Giai đoạn 3: tạo dữ liệu, huấn luyện XGBoost chấm vị trí ứng viên và chọn chiến lược theo đặc trưng bộ đề |
