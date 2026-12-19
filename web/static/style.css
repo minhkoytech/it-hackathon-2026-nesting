@@ -195,6 +195,7 @@ input[type=range] { width: 100%; accent-color: var(--forest); }
 #solveBtn.is-running::before { opacity: 1; }
 .btn-block { width: 100%; }
 .btn:disabled, .btn[aria-disabled=true] { opacity: .4; cursor: not-allowed; }
+.btn-ghost:disabled { opacity: 1; border-color: #c4c8c2; }        /* black text; only the paler frame and the cursor say it is off */
 
 .msg { margin: 12px 0 0; font-size: 13.5px; }
 .msg-error { color: var(--critical); }
