@@ -191,7 +191,10 @@ function renderLegend() {
 function fitView() {
   const s = state.summary || { L: 6000, W: 1500 };
   const right = (live.active && live.stagingMaxX > s.L) ? (live.stagingMaxX - s.L + 110) : PAD.right;
-  return { x: -PAD.left, y: -(s.W + PAD.top), w: s.L + PAD.left + right, h: s.W + PAD.top + PAD.bottom };
+  // the numbers beside the sheet need ~42 px, which is more than PAD.left on a narrow screen
+  const px = $("fabric").clientWidth || 1000;
+  const left = Math.max(PAD.left, 42 * (s.L + right) / Math.max(120, px - 42));
+  return { x: -left, y: -(s.W + PAD.top), w: s.L + left + right, h: s.W + PAD.top + PAD.bottom };
 }
 
 function applyView() {
@@ -201,7 +204,13 @@ function applyView() {
   // keep axis labels ~11px on screen whatever the zoom
   const px = svg.clientWidth || 1000;
   const unitsPerPx = Math.max(v.w / px, v.h / (svg.clientHeight || 300));
-  svg.querySelectorAll(".axis-label").forEach((t) => t.setAttribute("font-size", (11.5 * unitsPerPx).toFixed(2)));
+  svg.querySelectorAll(".axis-label").forEach((t) => {
+    t.setAttribute("font-size", (11.5 * unitsPerPx).toFixed(2));
+    if (t.dataset.px) t.setAttribute("y", (Number(t.dataset.px) * unitsPerPx).toFixed(2));
+  });
+  const step = niceStep(state.summary ? state.summary.L : 6000);
+  const every = Math.max(1, Math.ceil(44 * unitsPerPx / step));       // leave out numbers that would overlap
+  svg.querySelectorAll(".axis-label[data-k]").forEach((t) => { t.style.display = Number(t.dataset.k) % every ? "none" : ""; });
 }
 
 let viewMove = null;       // { goal, run } while the view glides
@@ -269,7 +278,7 @@ function buildStaging(L, W, types) {
   const trayW = maxX - trayX;
   const traySvg = `<rect class="staging-sheet" x="${trayX}" y="0" width="${trayW}" height="${W}" stroke-width="1" vector-effect="non-scaling-stroke"/>
     <g id="staging">${piecesSvg}</g>`;
-  const labelSvg = `<text class="axis-label" x="${trayX + trayW / 2}" y="55" text-anchor="middle">KHU VỰC CHỜ</text>`;
+  const labelSvg = `<text class="axis-label" data-px="14" x="${trayX + trayW / 2}" y="55" text-anchor="middle">KHU VỰC CHỜ</text>`;
   return { traySvg, labelSvg, slots, maxX };
 }
 
@@ -294,9 +303,11 @@ function drawFabric(run, inPlace = false) {
   for (let x = step; x < L; x += step) grid += `<line class="grid-line" x1="${x}" y1="0" x2="${x}" y2="${W}" vector-effect="non-scaling-stroke"/>`;
   for (let y = step; y < W; y += step) grid += `<line class="grid-line" x1="0" y1="${y}" x2="${L}" y2="${y}" vector-effect="non-scaling-stroke"/>`;
   let labels = "";
-  for (let x = 0; x <= L; x += step) labels += `<text class="axis-label" x="${x}" y="${55}" text-anchor="middle">${fmtInt(x)}</text>`;
+  for (let x = 0; x <= L; x += step) {
+    const last = x + step > L;         // the last number also carries the unit, and ends near the sheet's edge so it is never cut
+    labels += `<text class="axis-label" data-k="${last ? 0 : x / step}" data-px="14" x="${last ? x + 60 : x}" y="55" text-anchor="${last ? "end" : "middle"}">${fmtInt(x)}${last ? " mm" : ""}</text>`;
+  }
   for (let y = 0; y <= W; y += step) labels += `<text class="axis-label" x="${-18}" y="${-y + 14}" text-anchor="end">${fmtInt(y)}</text>`;
-  labels += `<text class="axis-label" x="${L}" y="${125}" text-anchor="end">mm</text>`;
   if (staging) labels += staging.labelSvg;
 
   let pieces = "";
@@ -436,7 +447,13 @@ function setupViewer() {
   $("zoomIn").addEventListener("click", () => { const v = viewMove ? viewMove.goal : state.view; zoomAt(1 / 1.4, v.x + v.w / 2, v.y + v.h / 2); });
   $("zoomOut").addEventListener("click", () => { const v = viewMove ? viewMove.goal : state.view; zoomAt(1.4, v.x + v.w / 2, v.y + v.h / 2); });
   $("zoomFit").addEventListener("click", () => moveView({ ...state.fit, __forInput: state.inputName }));
-  window.addEventListener("resize", () => state.view && applyView());
+  window.addEventListener("resize", () => {
+    if (!state.view) return;
+    const whole = !viewMove && state.fit && state.view.w === state.fit.w && state.view.x === state.fit.x;
+    state.fit = fitView();
+    if (whole) state.view = { ...state.fit, __forInput: state.view.__forInput };
+    applyView();
+  });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { state.selectedSet = null; applySelection(); } });
 }
 

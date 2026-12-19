@@ -131,6 +131,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding-bottom: 16px; margin-bottom: 4px; border-bottom: 1px solid var(--line);
 }
 .card-head h2 { font-size: 44px; }
+@media (max-width: 620px) { .card-head h2 { font-size: 31px; line-height: 1.1; } }
 .card-name { display: flex; align-items: center; gap: 14px; }
 .tile { width: 46px; height: 46px; flex: none; display: grid; place-items: center; background: var(--forest); }
 .tile svg { width: 26px; height: 26px; fill: none; stroke: var(--forest-ink); stroke-width: 1.8; stroke-linecap: square; }
@@ -315,8 +316,8 @@ input[type=range] { width: 100%; accent-color: var(--forest); }
 .progress-track { height: 16px; background: #d3d8d1; overflow: hidden; }
 .progress-fill {         /* a tailor's tape being pulled out */
   height: 100%; width: 0; transition: width .9s linear; border-right: 4px solid var(--forest);
-  background: repeating-linear-gradient(90deg, var(--forest) 0 1px, transparent 1px 50px) left top / auto 100%,
-              repeating-linear-gradient(90deg, var(--forest) 0 1px, transparent 1px 10px) left top / auto 6px repeat-x var(--accent);
+  background: linear-gradient(90deg, var(--forest) 1px, transparent 1px) left top / 50px 100% repeat-x,
+              linear-gradient(90deg, var(--forest) 1px, transparent 1px) left top / 10px 6px repeat-x var(--accent);
 }
 .steps-title { margin: 14px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.6; }
 .steps-log {
